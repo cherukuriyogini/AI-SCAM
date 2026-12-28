@@ -15,6 +15,27 @@ export async function checkBackendHealth() {
   }
 }
 
+async function fetchJsonStrict(path) {
+  const res = await fetch(`${API_BASE_URL}${path}`, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || errData.message || `Request failed (${res.status})`);
+  }
+  return await res.json();
+}
+
+export function fetchMlMetadataApi() {
+  return fetchJsonStrict('/ml/metadata');
+}
+
+export function fetchDatasetStatsApi() {
+  return fetchJsonStrict('/ml/dataset-stats');
+}
+
+export function fetchMlExperimentsApi() {
+  return fetchJsonStrict('/ml/experiments');
+}
+
 export async function analyzeContentApi({ input_type = 'message', text = '', url = '', use_llm = true }) {
   try {
     const res = await fetch(`${API_BASE_URL}/analyze`, {

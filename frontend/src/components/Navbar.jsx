@@ -1,13 +1,22 @@
 import React from 'react';
-import { Shield, ShieldAlert, History, Info, Sparkles, Activity, HelpCircle, PhoneCall } from 'lucide-react';
+import { Shield, History, Info, Activity, HelpCircle, BarChart3 } from 'lucide-react';
 
 export default function Navbar({ activeTab, setActiveTab, backendStatus }) {
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'analyze', label: 'Analyze' },
+    { id: 'datascience', label: 'Data Science', icon: BarChart3, iconColor: 'text-indigo-400' },
+    { id: 'history', label: 'History', icon: History },
+    { id: 'quiz', label: 'Radar Quiz', icon: HelpCircle, iconColor: 'text-purple-400' },
+    { id: 'about', label: 'About', icon: Info },
+  ];
+
   return (
     <header className="sticky top-0 z-50 backdrop-blur-md bg-[#070b14]/85 border-b border-slate-800/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand */}
-        <div 
-          onClick={() => setActiveTab('dashboard')} 
+        <div
+          onClick={() => setActiveTab('dashboard')}
           className="flex items-center space-x-3 cursor-pointer group"
         >
           <div className="relative">
@@ -29,68 +38,38 @@ export default function Navbar({ activeTab, setActiveTab, backendStatus }) {
           </div>
         </div>
 
-        {/* Navigation */}
-        <nav className="hidden md:flex items-center space-x-1 bg-slate-900/60 p-1.5 rounded-xl border border-slate-800">
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all ${
-              activeTab === 'dashboard'
-                ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            Dashboard
-          </button>
-          <button
-            onClick={() => setActiveTab('analyze')}
-            className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all ${
-              activeTab === 'analyze'
-                ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            Analyze
-          </button>
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center space-x-1.5 ${
-              activeTab === 'history'
-                ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <History className="w-4 h-4" />
-            <span>History</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('quiz')}
-            className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center space-x-1.5 ${
-              activeTab === 'quiz'
-                ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <HelpCircle className="w-4 h-4 text-purple-400" />
-            <span>Radar Quiz</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('about')}
-            className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center space-x-1.5 ${
-              activeTab === 'about'
-                ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <Info className="w-4 h-4" />
-            <span>About</span>
-          </button>
+        {/* Desktop Navigation */}
+        <nav className="hidden lg:flex items-center space-x-1 bg-slate-900/60 p-1.5 rounded-xl border border-slate-800">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center space-x-1.5 ${
+                  activeTab === item.id
+                    ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                {Icon && <Icon className={`w-4 h-4 ${item.iconColor || ''}`} />}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         {/* Status Indicator & Profile */}
         <div className="flex items-center space-x-3">
           <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-800 text-xs text-slate-300 shadow-inner">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="hidden sm:inline font-medium text-emerald-400">AI Protection Active</span>
+            <span
+              className={`w-2 h-2 rounded-full ${
+                backendStatus?.online !== false ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+              }`}
+            />
+            <span className="hidden sm:inline font-medium text-emerald-400">
+              {backendStatus?.online !== false ? 'AI Protection Active' : 'Offline Safe Mode'}
+            </span>
             <span className="sm:hidden font-medium text-emerald-400">Active</span>
           </div>
 
@@ -99,6 +78,23 @@ export default function Navbar({ activeTab, setActiveTab, backendStatus }) {
           </div>
         </div>
       </div>
+
+      {/* Responsive Mobile Navigation */}
+      <nav className="lg:hidden flex items-center gap-1 px-3 pb-2.5 overflow-x-auto no-scrollbar">
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setActiveTab(item.id)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+              activeTab === item.id
+                ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
+                : 'text-slate-400 hover:text-white bg-slate-900/50 border border-slate-800/70'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
     </header>
   );
 }

@@ -1,21 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
-import DemoPresets, { DEMO_SAMPLES } from './components/DemoPresets';
+import DemoPresets from './components/DemoPresets';
 import AnalyzerCard from './components/AnalyzerCard';
 import ResultDashboard from './components/ResultDashboard';
+import DataScienceDashboard from './components/DataScienceDashboard';
 import HistoryView from './components/HistoryView';
 import AboutSection from './components/AboutSection';
 import ScamQuiz from './components/ScamQuiz';
-import { 
-  analyzeContentApi, 
-  checkBackendHealth, 
-  saveLocalHistory 
+import {
+  analyzeContentApi,
+  checkBackendHealth,
+  saveLocalHistory
 } from './services/api';
-import { Shield, AlertCircle, HeartHandshake } from 'lucide-react';
+import { Shield } from 'lucide-react';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'analyze', 'history', 'quiz', 'about'
+  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'analyze', 'datascience', 'history', 'quiz', 'about'
   const [inputTab, setInputTab] = useState('message'); // 'message', 'screenshot', 'link'
   const [messageContent, setMessageContent] = useState('');
   const [urlContent, setUrlContent] = useState('');
@@ -112,8 +113,8 @@ export default function App() {
       )}
 
       {/* Top Navbar */}
-      <Navbar 
-        activeTab={activeTab} 
+      <Navbar
+        activeTab={activeTab}
         setActiveTab={(tab) => {
           setActiveTab(tab);
           if (tab === 'analyze') {
@@ -129,17 +130,17 @@ export default function App() {
           <>
             {/* If there's an active result, show Result Dashboard first */}
             {currentResult ? (
-              <ResultDashboard 
-                result={currentResult} 
+              <ResultDashboard
+                result={currentResult}
                 onReset={() => {
                   setCurrentResult(null);
                   setMessageContent('');
                   setUrlContent('');
-                }} 
+                }}
               />
             ) : (
               <>
-                <Hero 
+                <Hero
                   onStartAnalysis={handleStartAnalysisClick}
                   onScrollToDemo={handleScrollToDemo}
                 />
@@ -164,9 +165,9 @@ export default function App() {
         {activeTab === 'analyze' && (
           <div className="pt-8">
             {currentResult ? (
-              <ResultDashboard 
-                result={currentResult} 
-                onReset={() => setCurrentResult(null)} 
+              <ResultDashboard
+                result={currentResult}
+                onReset={() => setCurrentResult(null)}
               />
             ) : (
               <AnalyzerCard
@@ -181,8 +182,12 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'datascience' && (
+          <DataScienceDashboard />
+        )}
+
         {activeTab === 'history' && (
-          <HistoryView 
+          <HistoryView
             onSelectHistoryItem={handleSelectHistoryItem}
             onBackToAnalyze={() => {
               setActiveTab('dashboard');
@@ -212,7 +217,7 @@ export default function App() {
           <div className="flex items-center space-x-6 text-slate-400">
             <span>Detect. Explain. Protect.</span>
             <span>•</span>
-            <span>FastAPI + React + Tailwind</span>
+            <span>FastAPI + Scikit-learn + React</span>
           </div>
         </div>
       </footer>

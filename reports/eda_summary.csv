@@ -1,0 +1,3 @@
+label,length_count,length_mean,length_median,length_std,length_min,length_max,word_count_count,word_count_mean,word_count_median,word_count_std,word_count_min,word_count_max,digit_count_count,digit_count_mean,digit_count_median,digit_count_std,digit_count_min,digit_count_max
+ham,3613,70.96,53.0,56.19,2,910,3613,14.25,11.0,11.14,1,171,3613,0.31,0.0,1.08,0,23
+spam,514,137.18,148.5,30.47,13,223,514,23.62,25.0,5.94,2,34,514,15.38,16.0,8.99,0,47

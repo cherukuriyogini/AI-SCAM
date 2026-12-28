@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, UploadFile, File
+from starlette.concurrency import run_in_threadpool
 from models.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -8,6 +9,7 @@ from models.schemas import (
     UrlSecurityAnalysis
 )
 from services.scam_detector import analyze_patterns
+from ml.inference import predict_sms
 from services.url_analyzer import analyze_url_security
 from services.ai_service import enhance_with_llm
 from services.ocr_service import extract_text_from_image
@@ -15,13 +17,26 @@ from .history import add_history_entry
 
 router = APIRouter(prefix="/api", tags=["Analysis"])
 
+ALLOWED_INPUT_TYPES = {"message", "screenshot", "url"}
+
+
 @router.post("/analyze", response_model=AnalyzeResponse)
 async def analyze_content(req: AnalyzeRequest):
+    input_type = (req.input_type or "message").strip().lower()
+    if input_type not in ALLOWED_INPUT_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid input_type '{req.input_type}'. Must be one of: message, screenshot, url."
+        )
+
     input_text = (req.text or "").strip()
     input_url = (req.url or "").strip() if req.url else None
 
     if not input_text and not input_url:
         raise HTTPException(status_code=400, detail="Please provide either message text, OCR content, or a URL to analyze.")
+
+    if len(input_text) > 50000:
+        raise HTTPException(status_code=400, detail="Input text exceeds maximum supported length of 50,000 characters.")
 
     # Run core pattern and heuristic analysis
     analysis_data = analyze_patterns(input_text, direct_url=input_url)
@@ -30,13 +45,16 @@ async def analyze_content(req: AnalyzeRequest):
     if req.use_llm and input_text:
         analysis_data = enhance_with_llm(analysis_data, input_text)
 
+    # Advisory SMS classifier; the existing risk score remains unchanged.
+    sms_prediction = await run_in_threadpool(predict_sms, input_text) if input_text else None
+
     # Attach metadata
     analysis_id = str(uuid.uuid4())
     now_iso = datetime.now(timezone.utc).isoformat()
 
     response = AnalyzeResponse(
         id=analysis_id,
-        input_type=req.input_type,
+        input_type=input_type,
         input_text=input_text or input_url or "",
         risk_score=analysis_data["risk_score"],
         risk_level=analysis_data["risk_level"],
@@ -50,6 +68,7 @@ async def analyze_content(req: AnalyzeRequest):
         extracted_entities=analysis_data["extracted_entities"],
         url_security=analysis_data.get("url_security"),
         analysis_engine=analysis_data.get("analysis_engine", "Pattern & Heuristic AI Engine"),
+        sms_prediction=sms_prediction,
         created_at=now_iso
     )
 
@@ -57,6 +76,7 @@ async def analyze_content(req: AnalyzeRequest):
     add_history_entry(response)
 
     return response
+
 
 @router.post("/analyze-url")
 async def analyze_url_endpoint(req: UrlAnalyzeRequest):
@@ -67,9 +87,10 @@ async def analyze_url_endpoint(req: UrlAnalyzeRequest):
     result = analyze_url_security(url)
     return result
 
+
 @router.post("/ocr")
 async def perform_ocr(file: UploadFile = File(...)):
-    if not file.content_type.startswith("image/"):
+    if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Only image files (PNG, JPG, JPEG, WebP) are supported.")
     
     contents = await file.read()

@@ -214,6 +214,111 @@ export default function ResultDashboard({ result, onReset }) {
         </div>
       </div>
 
+      {/* Supplemental machine-learning prediction (fresh analysis only). */}
+      {result.sms_prediction && (() => {
+        const pred = result.sms_prediction;
+        const isSpam = pred.label === 'spam';
+        const pct = Math.min(100, Math.max(0, (pred.spam_probability || 0) * 100));
+        const modelLabel = (pred.model || 'sms_classifier').replaceAll('_', ' ');
+        return (
+          <section
+            className="rounded-3xl border border-indigo-500/30 bg-slate-900/85 p-6 sm:p-8 space-y-5 shadow-lg"
+            aria-label="SMS machine learning prediction"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
+                  <Cpu className="w-4 h-4" />
+                  <span>Supervised Machine Learning Analysis</span>
+                </div>
+                <h3 className="text-xl font-bold text-white tracking-tight">
+                  SMS Spam Classifier Signal
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${
+                    isSpam
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                      : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                  }`}
+                >
+                  {isSpam ? 'Spam Predicted' : 'Legitimate (Ham) Predicted'}
+                </span>
+                <span className="px-3 py-1 rounded-full text-xs font-mono bg-slate-800 text-indigo-300 border border-slate-700 capitalize">
+                  Model: {modelLabel}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <span className="text-slate-300 font-medium">
+                  Estimated Spam Probability (Calibrated Decision Score)
+                </span>
+                <span className={`font-mono font-bold ${isSpam ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {pct.toFixed(1)}%
+                </span>
+              </div>
+              <div className="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-700 ${
+                    isSpam ? 'bg-gradient-to-r from-amber-500 to-rose-500' : 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                  }`}
+                  style={{ width: `${Math.max(3, pct)}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2">
+                <span className="text-slate-400 font-semibold uppercase tracking-wider text-[10px] block">
+                  Prediction Explanation
+                </span>
+                <p className="text-slate-300 leading-relaxed">
+                  {pred.explanation || `Classified using TF-IDF n-grams and ${modelLabel}.`}
+                </p>
+                {pred.top_signals && pred.top_signals.length > 0 && (
+                  <div className="pt-1 flex flex-wrap gap-1.5">
+                    {pred.top_signals.map((sig, i) => (
+                      <span
+                        key={i}
+                        className="px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-mono text-[11px]"
+                      >
+                        {sig}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2">
+                <span className="text-slate-400 font-semibold uppercase tracking-wider text-[10px] block">
+                  Dataset & Model Scope
+                </span>
+                <p className="text-slate-300 leading-relaxed">
+                  <strong className="text-white">Dataset:</strong>{' '}
+                  {pred.dataset || 'UCI SMS Spam Collection (Almeida & Hidalgo, 2011)'}
+                </p>
+                <p className="text-slate-400 leading-relaxed">
+                  {pred.scope}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start space-x-2.5 text-xs text-amber-200">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>
+                <strong>Model Limitations:</strong>{' '}
+                {pred.limitations ||
+                  'Supplementary SMS spam signal only. A legitimate (ham) prediction does not prove a message is safe against WhatsApp, UPI, job, or phishing scams.'}
+              </span>
+            </div>
+          </section>
+        );
+      })()}
+
       {/* 11. "WHY WE FLAGGED THIS" (THE MOST IMPORTANT SECTION) */}
       <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 space-y-6">
         <div>

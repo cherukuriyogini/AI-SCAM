@@ -17,11 +17,13 @@ load_dotenv(dotenv_path=BASE_DIR.parent / ".env.local")
 
 from routes.analyze import router as analyze_router
 from routes.history import router as history_router
+from routes.ml import router as ml_router
+from ml.inference import MODEL_PATH
 
 app = FastAPI(
     title="ScamInvestigation AI API",
-    description="Backend API for AI-powered scam detection, explanation, and threat mitigation.",
-    version="1.0.0"
+    description="Hybrid Cybersecurity, Data Science, Machine Learning & Generative AI API for digital scam investigation and SMS spam classification.",
+    version="2.0.0"
 )
 
 # Enable CORS for React Vite frontend
@@ -48,27 +50,33 @@ async def global_exception_handler(request: Request, exc: Exception):
 # Include Routers
 app.include_router(analyze_router)
 app.include_router(history_router)
+app.include_router(ml_router)
+
 
 @app.get("/")
 async def root():
     return {
         "service": "ScamInvestigation AI API",
         "status": "online",
+        "version": "2.0.0",
         "documentation": "/docs",
         "health": "/api/health",
+        "ml_endpoints": ["/api/ml/metadata", "/api/ml/dataset-stats", "/api/ml/experiments"],
         "message": "Backend engine is operational."
     }
+
 
 @app.get("/api/health")
 async def health_check():
     has_groq = bool(os.getenv("GROQ_API_KEY"))
     has_openai = bool(os.getenv("OPENAI_API_KEY"))
-    
+
     return {
         "status": "online",
         "service": "ScamInvestigation AI Engine",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "active_capabilities": {
+            "sms_ml_artifact_present": MODEL_PATH.is_file(),
             "heuristic_nlp": True,
             "url_reputation_analyzer": True,
             "entity_extractor": True,
@@ -76,6 +84,7 @@ async def health_check():
             "llm_provider": "Groq (OpenAI-compatible)" if has_groq else ("OpenAI" if has_openai else "None (Using Heuristic Rules)")
         }
     }
+
 
 # Optional: Serve built frontend if dist exists (enables single-service 1-click deployment)
 DIST_DIR = BASE_DIR.parent / "frontend" / "dist"
@@ -91,6 +100,7 @@ if (DIST_DIR / "index.html").exists():
         if target_file.is_file():
             return FileResponse(str(target_file))
         return FileResponse(str(DIST_DIR / "index.html"))
+
 
 if __name__ == "__main__":
     import uvicorn
