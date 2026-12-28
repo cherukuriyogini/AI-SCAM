@@ -6,6 +6,7 @@
 **AI-SCAM (ScamInvestigation AI)** is a full-stack digital scam investigation and SMS spam classification platform built by **Cherukuri Yogini** (B.Tech Computer Science — Software Product Engineering, Kalasalingam Academy of Research and Education / Kalvium).
 
 - **Live Frontend:** https://ai-scam-nu.vercel.app/
+- **Live Backend API (Render):** https://scam-detection-backend-zq47.onrender.com/docs
 - **GitHub Repository:** https://github.com/cherukuriyogini/AI-SCAM
 - **Executed Research Notebook:** [notebooks/sms_spam_analysis.ipynb](notebooks/sms_spam_analysis.ipynb)
 - **Model Card:** [MODEL_CARD.md](MODEL_CARD.md)
@@ -136,5 +137,5 @@ python backend/tests/e2e_playwright.py
 
 ## ⚠️ Production Deployment Status
 
-- **Frontend (`https://ai-scam-nu.vercel.app/`):** Deployed on Vercel from `main`. Without a live `VITE_API_URL`, it cleanly uses `/ml-report.json` for read-only Data Science telemetry and honest input-derived offline heuristics (`sms_prediction: null`, zero fabricated entities).
-- **Backend (Render):** Blueprint ready in [render.yaml](render.yaml). See [DEPLOYMENT.md](DEPLOYMENT.md) to deploy the Render Web Service and set `VITE_API_URL` in Vercel for full live production ML inference.
+- **Frontend (`https://ai-scam-nu.vercel.app/`):** Deployed on Vercel from `main`, proxying `/api/*` directly to the live Render backend via [frontend/vercel.json](frontend/vercel.json).
+- **Backend (`https://scam-detection-backend-zq47.onrender.com`):** Live on Render (Free tier) from [render.yaml](render.yaml), serving trained `tuned_linear_svm_combined` (`sms_ml_artifact_present: true`, `model_available: true`, `test_f1: 0.9677`).

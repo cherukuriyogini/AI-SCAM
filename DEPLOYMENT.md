@@ -4,8 +4,8 @@
 
 | Component | Host | Configuration | Status |
 | :--- | :--- | :--- | :--- |
-| **Frontend SPA** | Vercel (`https://ai-scam-nu.vercel.app/`) | `frontend/vercel.json`, `VITE_API_URL` | Deployed from `main` |
-| **Backend API + ML** | Render (or Docker host) | `render.yaml` (`rootDir: backend`) | Requires Render service creation & `VITE_API_URL` link |
+| **Frontend SPA** | Vercel (`https://ai-scam-nu.vercel.app/`) | `frontend/vercel.json` (`/api/*` rewrite to Render) | **Live** |
+| **Backend API + ML** | Render (`https://scam-detection-backend-zq47.onrender.com`) | `render.yaml` (`rootDir: backend`) | **Live** (`tuned_linear_svm_combined`) |
 
 ### Why Frontend Currently Falls Back to Offline/Saved Report Mode
 When `VITE_API_URL` is unset in Vercel Project Settings (or when no Render backend service is running), `frontend/src/services/api.js` receives HTML from Vercel's SPA rewrite on `/api/*`. To prevent crashes:
