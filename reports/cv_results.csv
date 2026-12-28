@@ -1,0 +1,5 @@
+model,f1,precision,recall,accuracy,f1_std,cv_total_fit_time_sec,mean_fold_fit_time_sec
+linear_svm,0.939344,0.959456,0.920179,0.985217,0.016437,1.1495,0.1955
+logistic_regression,0.932989,0.932243,0.933828,0.983279,0.012558,0.9181,0.1549
+naive_bayes,0.88307,1.0,0.791719,0.974071,0.027651,0.8175,0.1306
+majority_baseline,0.0,0.0,0.0,0.875454,0.0,0.7735,0.1246

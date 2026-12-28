@@ -1,20 +1,24 @@
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 
+
 class AnalyzeRequest(BaseModel):
     input_type: str = Field(default="message", description="'message', 'screenshot', or 'url'")
     text: Optional[str] = Field(default="", description="Text to analyze (e.g. SMS, WhatsApp, or OCR output)")
     url: Optional[str] = Field(default=None, description="Optional URL to analyze")
     use_llm: Optional[bool] = Field(default=True, description="Whether to attempt LLM enhancement if key is available")
 
+
 class UrlAnalyzeRequest(BaseModel):
     url: str
+
 
 class IndicatorItem(BaseModel):
     title: str
     severity: str  # "HIGH", "MEDIUM", "LOW"
     evidence: str
     explanation: str
+
 
 class ExtractedEntities(BaseModel):
     phone_numbers: List[str] = []
@@ -23,12 +27,14 @@ class ExtractedEntities(BaseModel):
     organizations: List[str] = []
     keywords: List[str] = []
 
+
 class RiskBreakdown(BaseModel):
     urgency: int = 0
     financial_request: int = 0
     identity_request: int = 0
     suspicious_language: int = 0
     url_risk: int = 0
+
 
 class UrlSecurityAnalysis(BaseModel):
     domain: str = ""
@@ -37,7 +43,20 @@ class UrlSecurityAnalysis(BaseModel):
     risk: str = "LOW"
     findings: List[str] = []
 
+
+class SmsPrediction(BaseModel):
+    label: str
+    spam_probability: float = Field(ge=0, le=1)
+    model: str
+    scope: str
+    explanation: Optional[str] = None
+    top_signals: List[str] = []
+    dataset: Optional[str] = "UCI SMS Spam Collection (Almeida & Hidalgo, 2011)"
+    limitations: Optional[str] = None
+
+
 class AnalyzeResponse(BaseModel):
+    sms_prediction: Optional[SmsPrediction] = None
     id: Optional[str] = None
     input_type: str
     input_text: str
@@ -54,6 +73,7 @@ class AnalyzeResponse(BaseModel):
     url_security: Optional[UrlSecurityAnalysis] = None
     analysis_engine: str  # "Hybrid AI (LLM + NLP Patterns)" or "Pattern & Heuristic AI Engine"
     created_at: Optional[str] = None
+
 
 class HistoryItem(BaseModel):
     id: str
