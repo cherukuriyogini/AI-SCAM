@@ -21,6 +21,8 @@ venv/
 # testing
 /coverage
 .pytest_cache/
+.coverage
+**/.coverage
 
 # build / production
 /build

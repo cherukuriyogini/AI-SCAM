@@ -64,13 +64,33 @@ export default function Navbar({ activeTab, setActiveTab, backendStatus }) {
           <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-800 text-xs text-slate-300 shadow-inner">
             <span
               className={`w-2 h-2 rounded-full ${
-                backendStatus?.online !== false ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                backendStatus?.online
+                  ? 'bg-emerald-400 animate-pulse'
+                  : backendStatus?.waking
+                  ? 'bg-blue-400 animate-ping'
+                  : 'bg-amber-400'
               }`}
             />
-            <span className="hidden sm:inline font-medium text-emerald-400">
-              {backendStatus?.online !== false ? 'AI Protection Active' : 'Offline Safe Mode'}
+            <span
+              className={`hidden sm:inline font-medium ${
+                backendStatus?.online
+                  ? 'text-emerald-400'
+                  : backendStatus?.waking
+                  ? 'text-blue-300'
+                  : 'text-amber-300'
+              }`}
+            >
+              {backendStatus?.online
+                ? backendStatus?.active_capabilities?.sms_ml_artifact_present
+                  ? 'ML + AI Backend Active'
+                  : 'Backend Active'
+                : backendStatus?.waking
+                ? 'Waking ML Backend...'
+                : 'Offline Safe Mode'}
             </span>
-            <span className="sm:hidden font-medium text-emerald-400">Active</span>
+            <span className="sm:hidden font-medium text-emerald-400">
+              {backendStatus?.online ? 'Online' : backendStatus?.waking ? 'Waking' : 'Offline'}
+            </span>
           </div>
 
           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">

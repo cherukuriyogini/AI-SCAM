@@ -9,71 +9,34 @@
 ## 🔗 Verified Project Links
 
 - **GitHub Repository:** https://github.com/cherukuriyogini/AI-SCAM
-- **Executed Jupyter Notebook:** [notebooks/sms_spam_analysis.ipynb](https://github.com/cherukuriyogini/AI-SCAM/blob/feature/data-science-ml/notebooks/sms_spam_analysis.ipynb)
+- **Executed Jupyter Notebook:** [notebooks/sms_spam_analysis.ipynb](https://github.com/cherukuriyogini/AI-SCAM/blob/main/notebooks/sms_spam_analysis.ipynb)
 - **Live Web Application:** https://ai-scam-nu.vercel.app/
+- **Model Card:** [MODEL_CARD.md](MODEL_CARD.md)
 
 ---
 
 ## 📊 Verified Experimental Metrics (Zero Fabrication)
 
-All figures below were measured directly from `reports/metrics.json`, `reports/eda_summary.csv`, `reports/cv_results.csv`, and `notebooks/sms_spam_analysis.ipynb` using `random_seed = 42`.
+All figures below match `reports/metrics.json`, `backend/ml/reports/experiment_summary.json`, `frontend/public/ml-report.json`, and `notebooks/sms_spam_analysis.ipynb` (`random_seed = 42`).
 
 | Metric / Attribute | Measured Value |
 | :--- | :--- |
 | **Dataset Source** | UCI SMS Spam Collection (Almeida & Hidalgo, 2011; DOI `10.24432/C5CC84`) |
-| **Raw Dataset Size** | **5,574** labelled SMS messages |
-| **Cleaning Removals** | **415** duplicates removed (case/whitespace normalized); **0** missing values; **0** conflicting labels; **0** empty rows |
-| **Cleaned Dataset Size** | **5,159** unique messages (**4,517 ham = 87.56%**, **642 spam = 12.44%**, imbalance ratio **7.04:1**) |
-| **Engineered & Vector Features** | **9** engineered lexical/structural features (`length`, `word_count`, `avg_word_length`, `digit_count`, `uppercase_count`, `uppercase_ratio`, `exclamation_count`, `has_currency`, `has_url`) + **10,075** TF-IDF unigram/bigram features (`ngram_range=(1, 2)`, `min_df=2`) |
-| **Train / Test Split** | 80:20 stratified split — **4,127** training (`3,613` ham, `514` spam) / **1,032** untouched holdout (`904` ham, `128` spam) |
-| **Models Trained & Compared** | **4** pipelines (**3** ML classifiers: Calibrated Linear SVM, Logistic Regression, Multinomial Naive Bayes + **1** Majority-Class `DummyClassifier` baseline) |
-| **Cross-Validation Methodology** | **5-fold Stratified Cross-Validation** (`StratifiedKFold`, `shuffle=True`, `random_state=42`); TF-IDF fitted strictly inside each fold; selected on mean CV spam F1-score |
-| **Selected Model** | **Calibrated Linear SVM** (`CalibratedClassifierCV(LinearSVC(class_weight='balanced', random_state=42), cv=3)`) |
-| **5-Fold CV Performance (Winner)** | Mean F1 = **0.9393** (std `0.0164`), Precision = **0.9595**, Recall = **0.9202**, Accuracy = **0.9852** |
-| **Held-Out Test Accuracy** | **98.55%** (`0.9855`) vs Majority Baseline **87.60%** (`0.8760`) |
-| **Held-Out Test Precision** | **95.20%** (`0.9520`) vs Majority Baseline **0.00%** |
-| **Held-Out Test Recall** | **92.97%** (`0.9297`) vs Majority Baseline **0.00%** |
-| **Held-Out Test F1-Score** | **94.07%** (`0.9407`) vs Majority Baseline **0.00%** |
-| **Held-Out PR-AUC / Error Rates** | Average Precision = **0.9824**, False Positive Rate = **0.66%** (`6/904`), False Negative Rate = **7.03%** (`9/128`) |
-| **Confusion Matrix (`[[TN, FP], [FN, TP]]`)** | `[[898, 6], [9, 119]]` |
-| **Measured Inference Latency** | **2.72 ms** mean / **2.24 ms** median (p50) / **4.46 ms** p95 (**367.0 msgs/sec**) over `n = 500` held-out single-message `predict_proba()` calls |
-
----
-
-## 🔍 Genuine Analytical Findings (From Training Split, n = 4,127)
-
-1. **Spam Message Length & Word Density:** Spam messages have a median length of **148.5 characters** (mean **23.62 words**) compared to **53.0 characters** (mean **14.25 words**) for legitimate ham — a **+95.5 character** median difference.
-2. **Digits, Currency & URL Signals:** Spam messages average **15.38 digits** per SMS vs **0.31** for ham (Pearson `r = 0.832` with the spam target). Currency symbols appear in **35.21%** of spam vs **0.58%** of ham (`r = 0.530`), and URLs appear in **19.07%** of spam vs **0.25%** of ham (`r = 0.391`).
-3. **Imbalance Exposes Accuracy Paradox:** With an **87.56% / 12.44%** class split, the majority-class baseline achieves **87.60%** accuracy while catching **0%** of spam (`F1 = 0.0000`), confirming why precision-recall trade-offs and F1-score are critical for fraud/spam analytics.
-
----
-
-## 🛠️ Technologies Actually Implemented
-
-- **Data Science & ML:** Python, Pandas, NumPy, Scikit-learn, Joblib, Matplotlib, Seaborn, Jupyter Notebook (`nbconvert`)
-- **Backend & Persistence:** FastAPI, Pydantic, Uvicorn, SQLite
-- **Frontend & Visualization:** React, Vite, Tailwind CSS, Tesseract.js
-- **Testing & CI:** `unittest`, FastAPI `TestClient` (`httpx`), `oxlint`, GitHub Actions
-
----
-
-## 📁 Relevant Source Code Paths
-
-- ML Cleaning, EDA, Training & Benchmarking: [backend/ml/train.py](backend/ml/train.py)
-- Real-Time ML Inference & Explainability: [backend/ml/inference.py](backend/ml/inference.py)
-- ML Telemetry API Endpoints: [backend/routes/ml.py](backend/routes/ml.py)
-- Scam Investigation Analysis Route: [backend/routes/analyze.py](backend/routes/analyze.py)
-- Executed Research Notebook: [notebooks/sms_spam_analysis.ipynb](notebooks/sms_spam_analysis.ipynb)
-- Unit & API Integration Tests: [backend/tests/test_sms_ml.py](backend/tests/test_sms_ml.py), [backend/tests/test_api_integration.py](backend/tests/test_api_integration.py)
-- Data Science Dashboard UI: [frontend/src/components/DataScienceDashboard.jsx](frontend/src/components/DataScienceDashboard.jsx)
-- ML Signal Card UI: [frontend/src/components/ResultDashboard.jsx](frontend/src/components/ResultDashboard.jsx)
-- Saved Experimental Reports & Charts: [reports/metrics.json](reports/metrics.json), [backend/ml/reports/experiment_summary.json](backend/ml/reports/experiment_summary.json)
+| **Raw → Cleaned Records** | **5,574** raw → **415** normalized duplicates removed (`0` missing/empty/conflicting) → **5,159** unique messages (**4,517** ham = `87.56%`, **642** spam = `12.44%`, imbalance **`7.04:1`**) |
+| **Features** | **9** engineered lexical/structural features + TF-IDF `(1, 2)` n-grams inside `FeatureUnion` (`7,019` combined features in calibration fold) |
+| **Train / Test Split** | 80:20 stratified — **4,127** training (`3,613` ham, `514` spam) / **1,032** held-out test (`904` ham, `128` spam) |
+| **Statistical Validation (Training)** | Length diff `+95.5` chars (95% CI `[93.0, 98.5]`, Mann-Whitney `U = 1,616,097`, `p = 5.81e-163`, `r = 0.7405`, Cohen's `d = 1.2339`); Currency `Chi² = 1,159.44`, `p = 3.98e-254`, `Phi = 0.530`, `OR = 92.97`; URL `Phi = 0.391`, `OR = 94.34` |
+| **Original Baseline Winner (`linear_svm`, TF-IDF only)** | CV F1 = **0.9405** | Test F1 = **0.9516**, Accuracy = **98.84%**, Precision = **98.33%**, Recall = **92.19%**, ROC-AUC = **0.9952**, PR-AUC = **0.9822** |
+| **Upgraded Winner (`tuned_linear_svm_combined`)** | CV F1 = **0.9465** | Test F1 = **0.9677**, Accuracy = **99.22%**, Balanced Accuracy = **96.88%**, Precision = **100.00%**, Recall = **93.75%**, ROC-AUC = **0.9976**, PR-AUC = **0.9912**, Brier = **0.0066** |
+| **Majority-Class Baseline (`DummyClassifier`)** | Test Accuracy = **87.60%**, Balanced Accuracy = **50.00%**, F1 = **0.0000** |
+| **Confusion Matrix (Upgraded)** | `[[904, 0], [8, 120]]` (FPR = **0.00%**, FNR = **6.25%**) |
+| **Automated Test Coverage** | Backend `pytest`: **11 passed, 87% total coverage** (`ml/features.py` 100%, `ml/inference.py` 93%, `routes/ml.py` 92%) · Frontend `vitest`: **7 passed** |
 
 ---
 
 ## ✍️ Four Quantified, Evidence-Based Resume Bullet Points
 
-1. **Built an end-to-end NLP spam classification pipeline on the UCI SMS Spam Collection (5,574 raw → 5,159 cleaned records after removing 415 duplicates)** using Pandas, NumPy, Matplotlib, and Seaborn, discovering that digit count (`r = 0.832`), currency prevalence (35.2% vs 0.6%), and median length (148.5 vs 53.0 chars) strongly differentiate spam from legitimate messages.
-2. **Engineered leak-free Scikit-learn `Pipeline` models (`10,075` TF-IDF 1–2 n-gram features) across Multinomial Naive Bayes, Logistic Regression, and Calibrated Linear SVM** using an 80:20 stratified split and 5-fold stratified cross-validation, selecting Calibrated Linear SVM (CV F1 = `0.9393`) over a majority-class baseline (`F1 = 0.0000`).
-3. **Achieved 98.55% accuracy, 95.20% precision, 92.97% recall, 94.07% F1-score, and 0.9824 PR-AUC (0.66% FPR) on 1,032 untouched held-out test messages**, delivering **2.72 ms** mean single-message inference latency (**367 msgs/sec**) on CPU.
-4. **Integrated the trained ML model and interactive Data Science telemetry dashboard into a FastAPI + React full-stack scam investigation platform**, adding `/api/ml/metadata`, `/api/ml/dataset-stats`, `/api/ml/experiments`, n-gram prediction explanations, missing-model graceful fallbacks, and automated `unittest`/FastAPI integration test suites.
+1. **Cleaned and analyzed the UCI SMS Spam Collection (5,574 raw → 5,159 unique records; 415 duplicates removed)** using Pandas, NumPy, SciPy, Matplotlib, and Seaborn, confirming significant spam-vs-ham differences via Mann-Whitney U (`+95.5` char median diff, `p = 5.81e-163`, `d = 1.23`) and Chi-square association tests (`has_currency`: `Phi = 0.530`, `OR = 92.97`).
+2. **Engineered leak-free Scikit-learn `Pipeline` + `FeatureUnion` models with preprocessing nested inside `CalibratedClassifierCV(cv=3)`**, running hyperparameter tuning, feature ablations (`TF-IDF`, `numerical`, `combined`), class-weighting comparisons, and OOF threshold tuning strictly on 5-fold stratified training CV (`n = 4,127`).
+3. **Improved held-out SMS spam F1-score from `0.0000` (majority baseline) and `0.9516` (TF-IDF SVM) to `0.9677` (`99.22%` accuracy, `96.88%` balanced accuracy, `100.00%` precision, `93.75%` recall, `0.9976` ROC-AUC, `0.9912` PR-AUC, `0.0066` Brier score)** on `1,032` test messages (`0` FP, `8` FN).
+4. **Shipped full-stack production readiness across FastAPI, React, Docker, and GitHub Actions CI**, adding ephemeral CSV batch prediction (`/api/ml/batch-predict`), linear n-gram prediction explanations, session-scoped SQLite privacy (`X-Session-ID`), input-derived offline fallbacks, `pytest` (**87% coverage**), `vitest`, and Playwright E2E tests.

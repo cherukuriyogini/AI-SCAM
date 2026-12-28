@@ -38,11 +38,16 @@ Computers cannot directly multiply raw English words—we convert text into numb
 Beyond TF-IDF n-grams, `extract_text_features()` (`backend/ml/train.py`) engineers **9 interpretable features**: `length`, `word_count`, `avg_word_length`, `digit_count`, `uppercase_count`, `uppercase_ratio`, `exclamation_count`, `has_currency`, and `has_url`. These quantify structural spam signals during EDA and correlation analysis.
 
 ### 7. Classification & The Three Trained Models
-Our task is **binary classification**: predicting `ham (0)` or `spam (1)`. In `model_candidates()` (`backend/ml/train.py`), we train three distinct algorithms plus a baseline:
-1. **Majority-Class Baseline (`DummyClassifier(strategy='most_frequent')`):** Always predicts the most common class (`ham`). This proves whether our ML models actually learn useful patterns beyond guessing.
-2. **Multinomial Naive Bayes (`MultinomialNB(alpha=0.5)`):** Applies Bayes' theorem assuming word features are conditionally independent given the class. Very fast and high precision (`1.0000` in CV), though lower recall (`0.7917`).
-3. **Logistic Regression (`LogisticRegression(class_weight='balanced')`):** Learns a linear weighted sum of TF-IDF features passed through a sigmoid function to output calibrated probabilities. `class_weight='balanced'` penalizes spam mistakes more heavily due to imbalance. Strong CV F1 (`0.9330`).
-4. **Support Vector Machine (`CalibratedClassifierCV(LinearSVC(class_weight='balanced'), cv=3)`):** Finds the maximum-margin hyperplane separating spam and ham in 10,075-dimensional TF-IDF space. Because `LinearSVC` outputs raw margin distances rather than probabilities, wrapping it in `CalibratedClassifierCV` fits Platt/sigmoid calibration so we get reliable `predict_proba()` spam probabilities! It won 5-fold CV with **F1 = 0.9393**.
+Our task is **binary classification**: predicting `ham (0)` or `spam (1)`. In `backend/ml/train.py`, we run two transparent stages on the **80% training split** (`n = 4,127`) using **5-fold stratified CV**:
+1. **Original Baseline Stage (`model_candidates()`):**
+   - `DummyClassifier(strategy='most_frequent')`: `0.0000` CV F1 (`87.60%` test accuracy — exposes the class-imbalance accuracy paradox).
+   - `MultinomialNB(alpha=0.5)`: `0.8831` CV F1 (`1.0000` precision, `0.7917` recall).
+   - `LogisticRegression(class_weight='balanced')`: `0.9330` CV F1.
+   - `CalibratedClassifierCV(LinearSVC(class_weight='balanced'), cv=3)`: `0.9405` CV F1 (**original winner**, test F1 `0.9516`).
+2. **Upgraded Experiment Stage (`_run_upgraded_experiments()`):**
+   - Nested preprocessing (`FeatureUnion` of TF-IDF `(1, 2)` n-grams + 9 `MaxAbsScaler`-scaled engineered features) **inside** `CalibratedClassifierCV(cv=3)` so vocabulary/scaling never leak across calibration folds.
+   - Hyperparameter tuning via `GridSearchCV`, feature ablation (`TF-IDF only` vs `numerical only` vs `combined`), class weighting comparison (`balanced` vs unweighted), and out-of-fold threshold tuning.
+   - **Selected Production Model (`tuned_linear_svm_combined`):** `0.9465` mean CV F1, **`0.9677` held-out test F1**, `99.22%` accuracy, `96.88%` balanced accuracy, `100.00%` precision, `93.75%` recall, `0.9976` ROC-AUC, `0.9912` PR-AUC, `0.0066` Brier score (`0` FP, `8` FN).
 
 ### 8. Train-Test Splitting & Cross-Validation
 - **80:20 Stratified Train-Test Split (`train_test_split(..., stratify=df.target, random_state=42)`):** Keeps the exact ~12.44% spam ratio in both `4,127` training and `1,032` held-out test sets. The test set is touched **only once** at the very end.
@@ -56,16 +61,18 @@ Our task is **binary classification**: predicting `ham (0)` or `spam (1)`. In `m
 In our cleaned dataset, **87.56%** of messages are `ham` and only **12.44%** are `spam` (`7.04:1` ratio). If a model blindly predicts `ham` for everything, it still gets **87.60% accuracy** on the test set—yet catches **0% of spam**! That's why accuracy alone is misleading and we optimize **F1-score**.
 
 ### 11. Evaluation Metrics & Confusion Matrix
-On the untouched `1,032` test messages (`Linear SVM`):
-- **Confusion Matrix (`[[898, 6], [9, 119]]`):**
-  - **True Negatives (TN = 898):** Ham correctly predicted as ham.
-  - **False Positives (FP = 6):** Ham wrongly flagged as spam (**False Positive Rate = `6 / 904 = 0.66%`**).
-  - **False Negatives (FN = 9):** Spam missed and labeled ham (**False Negative Rate = `9 / 128 = 7.03%`**).
-  - **True Positives (TP = 119):** Spam correctly caught.
-- **Accuracy (`98.55%`):** `(TP + TN) / Total = (119 + 898) / 1032`.
-- **Precision (`95.20%`):** `TP / (TP + FP) = 119 / 125` — *"When the model flags spam, how often is it right?"*
-- **Recall (`92.97%`):** `TP / (TP + FN) = 119 / 128` — *"Out of all actual spam messages, how much did we catch?"*
-- **F1-Score (`94.07%`):** Harmonic mean of Precision and Recall: `2 * (P * R) / (P + R)`.
+On the untouched `1,032` test messages (`tuned_linear_svm_combined`):
+- **Confusion Matrix (`[[904, 0], [8, 120]]`):**
+  - **True Negatives (TN = 904):** Ham correctly predicted as ham.
+  - **False Positives (FP = 0):** Zero legitimate messages wrongly flagged as spam (**False Positive Rate = `0.00%`**).
+  - **False Negatives (FN = 8):** Spam missed and labeled ham (**False Negative Rate = `8 / 128 = 6.25%`**).
+  - **True Positives (TP = 120):** Spam correctly caught.
+- **Accuracy (`99.22%`):** `(TP + TN) / Total = (120 + 904) / 1032`.
+- **Balanced Accuracy (`96.88%`):** Average of recall on each class (`(1.0 + 0.9375) / 2`).
+- **Precision (`100.00%`):** `TP / (TP + FP) = 120 / 120`.
+- **Recall (`93.75%`):** `TP / (TP + FN) = 120 / 128`.
+- **F1-Score (`96.77%`):** Harmonic mean of Precision and Recall: `2 * (P * R) / (P + R)`.
+- **ROC-AUC (`0.9976`), PR-AUC (`0.9912`), Brier Score (`0.0066`).**
 
 ### 12. Model Deployment & FastAPI Integration
 - `train.py` serializes the winning `Pipeline` with `joblib.dump()` to `backend/ml/artifacts/spam_model.joblib` and saves aggregate metrics to `backend/ml/reports/experiment_summary.json`.

@@ -9,12 +9,16 @@ import {
   Sparkles,
   Scale,
   Info,
+  Sigma,
+  FlaskConical,
+  TrendingUp,
 } from 'lucide-react';
 import {
   fetchDatasetStatsApi,
   fetchMlExperimentsApi,
   fetchMlMetadataApi,
 } from '../services/api';
+import BatchPredictorCard from './BatchPredictorCard';
 
 function formatModelName(name = '') {
   return name
@@ -25,6 +29,60 @@ function formatModelName(name = '') {
 function pct(val) {
   if (typeof val !== 'number' || Number.isNaN(val)) return '—';
   return `${(val * 100).toFixed(2)}%`;
+}
+
+function CurvePlot({ title, subtitle, xLabel, yLabel, xVals = [], yVals = [], color = '#6366f1', diagonal = false }) {
+  const width = 260;
+  const height = 170;
+  const pad = 24;
+  const plotW = width - pad * 2;
+  const plotH = height - pad * 2;
+
+  const points = xVals
+    .map((x, i) => {
+      const y = yVals[i] ?? 0;
+      const px = pad + Math.min(1, Math.max(0, x)) * plotW;
+      const py = pad + (1 - Math.min(1, Math.max(0, y))) * plotH;
+      return `${px.toFixed(1)},${py.toFixed(1)}`;
+    })
+    .join(' ');
+
+  return (
+    <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+      <div>
+        <h4 className="text-xs font-bold text-white">{title}</h4>
+        <p className="text-[11px] text-slate-400">{subtitle}</p>
+      </div>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40">
+        <rect x={pad} y={pad} width={plotW} height={plotH} fill="#090f1d" stroke="#1e293b" />
+        {diagonal && (
+          <line
+            x1={pad}
+            y1={pad + plotH}
+            x2={pad + plotW}
+            y2={pad}
+            stroke="#475569"
+            strokeDasharray="4 4"
+            strokeWidth="1"
+          />
+        )}
+        {points && (
+          <polyline
+            fill="none"
+            stroke={color}
+            strokeWidth="2.2"
+            points={points}
+          />
+        )}
+        <text x={width / 2} y={height - 5} textAnchor="middle" fill="#94a3b8" fontSize="9">
+          {xLabel}
+        </text>
+        <text x={8} y={height / 2} textAnchor="middle" fill="#94a3b8" fontSize="9" transform={`rotate(-90 8 ${height / 2})`}>
+          {yLabel}
+        </text>
+      </svg>
+    </div>
+  );
 }
 
 export default function DataScienceDashboard() {
@@ -68,7 +126,7 @@ export default function DataScienceDashboard() {
           <RefreshCw className="w-6 h-6 text-indigo-400 animate-spin" />
         </div>
         <p className="text-sm font-medium">
-          Loading saved UCI SMS Spam Collection experimental results...
+          Loading UCI SMS Spam Collection Data Science & ML results...
         </p>
       </div>
     );
@@ -83,13 +141,6 @@ export default function DataScienceDashboard() {
             Data Science Metrics Unavailable
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">{error}</p>
-          <p className="text-xs text-slate-500">
-            Ensure the FastAPI backend is running and{' '}
-            <code className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-              python -m ml.train --save-report
-            </code>{' '}
-            has been executed.
-          </p>
           <button
             onClick={loadData}
             className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors"
@@ -113,16 +164,23 @@ export default function DataScienceDashboard() {
 
   const audit = datasetStats.audit || {};
   const split = datasetStats.split || {};
+  const statTests = datasetStats.statistical_tests || {};
   const lengthSummary = datasetStats.training_length_summary || {};
   const wordSummary = datasetStats.training_word_count_summary || {};
   const digitSummary = datasetStats.training_digit_summary || {};
   const featurePrev = datasetStats.training_feature_prevalence || {};
   const correlations = datasetStats.target_correlations || {};
   const topWords = datasetStats.top_words || { ham: [], spam: [] };
+
   const findings = experiments.analytical_findings || [];
   const cvList = experiments.cv || [];
+  const upgraded = experiments.upgraded_experiment || {};
+  const originalExp = experiments.original_experiment || {};
   const testMetrics = experiments.test || {};
   const baselineMetrics = experiments.baseline_test || {};
+  const curves = experiments.evaluation_curves || {};
+  const errorAnalysis = experiments.error_analysis || {};
+  const globalFeatImp = experiments.global_feature_importance || {};
   const cm = testMetrics.confusion_matrix || [
     [0, 0],
     [0, 0],
@@ -130,14 +188,8 @@ export default function DataScienceDashboard() {
   const latency = experiments.inference_latency || {};
   const runtimeEnv = experiments.runtime_environment || {};
 
-  const maxHamWordCount = Math.max(
-    1,
-    ...(topWords.ham || []).map((w) => w.count || 0)
-  );
-  const maxSpamWordCount = Math.max(
-    1,
-    ...(topWords.spam || []).map((w) => w.count || 0)
-  );
+  const maxHamWordCount = Math.max(1, ...(topWords.ham || []).map((w) => w.count || 0));
+  const maxSpamWordCount = Math.max(1, ...(topWords.spam || []).map((w) => w.count || 0));
 
   const hamLen = lengthSummary.ham || {};
   const spamLen = lengthSummary.spam || {};
@@ -156,14 +208,20 @@ export default function DataScienceDashboard() {
             <span>Reproducible Data Science & ML Telemetry</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            SMS Spam Classification — EDA & Model Evaluation
+            SMS Spam Classification — Statistical EDA, Ablations & Evaluation
           </h1>
           <p className="text-sm text-slate-400 leading-relaxed">
-            Every statistic, chart, and evaluation score below is loaded live from saved experimental runs on the{' '}
+            Loaded from{' '}
+            <span className="text-slate-200 font-medium">
+              {experiments.source_mode === 'live_backend'
+                ? 'live FastAPI backend telemetry'
+                : 'saved UCI experimental report'}
+            </span>{' '}
+            on the{' '}
             <span className="text-slate-200 font-medium">
               {datasetStats.dataset_name}
             </span>{' '}
-            using an 80:20 stratified split (seed {experiments.random_seed}) and 5-fold stratified cross-validation.
+            (80:20 stratified split, seed {experiments.random_seed}, 5-fold stratified CV).
           </p>
         </div>
 
@@ -195,6 +253,9 @@ export default function DataScienceDashboard() {
           </button>
         </div>
       </div>
+
+      {/* Batch Prediction Interface */}
+      <BatchPredictorCard modelAvailable={Boolean(metadata?.model_available)} />
 
       {/* Section 1: Dataset Cleaning Audit & Split KPIs */}
       <section className="space-y-4">
@@ -232,9 +293,81 @@ export default function DataScienceDashboard() {
         </div>
       </section>
 
-      {/* Section 2: Class Distribution & Message Characteristics */}
+      {/* Section 2: Statistical Hypothesis Testing & Effect Sizes */}
+      {statTests.message_length && (
+        <section className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-5">
+          <div>
+            <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-1">
+              <Sigma className="w-4 h-4" />
+              <span>2. Statistical Hypothesis Tests, Effect Sizes & 95% CIs (Training Split, n={statTests.training_sample_size})</span>
+            </div>
+            <h2 className="text-lg font-bold text-white">
+              Inferential Validation of Spam vs. Ham Differences
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            {/* Message Length */}
+            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+              <h3 className="font-bold text-white text-sm">Character Length Difference</h3>
+              <p className="text-slate-300 font-mono">
+                Median diff: +{statTests.message_length.median_difference} chars{' '}
+                <span className="text-slate-400">(95% CI {JSON.stringify(statTests.message_length.median_difference_95_ci)})</span>
+              </p>
+              <p className="text-slate-300 font-mono">
+                Mann-Whitney U = {statTests.message_length.mann_whitney_u?.toLocaleString()} · p = {statTests.message_length.mann_whitney_p_value}
+              </p>
+              <p className="text-indigo-300 font-mono">
+                Rank-biserial r = {statTests.message_length.rank_biserial_r} · Cohen&apos;s d = {statTests.message_length.cohens_d}
+              </p>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {statTests.message_length.assumptions}
+              </p>
+            </div>
+
+            {/* Currency Association */}
+            {statTests.currency_association && (
+              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+                <h3 className="font-bold text-white text-sm">Currency Indicator Association</h3>
+                <p className="text-slate-300 font-mono">
+                  Spam {statTests.currency_association.spam_prevalence_pct}% vs Ham {statTests.currency_association.ham_prevalence_pct}%
+                </p>
+                <p className="text-slate-300 font-mono">
+                  Chi² = {statTests.currency_association.chi2_statistic} · p = {statTests.currency_association.chi2_p_value}
+                </p>
+                <p className="text-indigo-300 font-mono">
+                  Phi = {statTests.currency_association.phi_effect_size} · OR = {statTests.currency_association.odds_ratio} (95% CI {JSON.stringify(statTests.currency_association.odds_ratio_95_ci)})
+                </p>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  {statTests.currency_association.assumptions}
+                </p>
+              </div>
+            )}
+
+            {/* URL Association */}
+            {statTests.url_association && (
+              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+                <h3 className="font-bold text-white text-sm">URL Indicator Association</h3>
+                <p className="text-slate-300 font-mono">
+                  Spam {statTests.url_association.spam_prevalence_pct}% vs Ham {statTests.url_association.ham_prevalence_pct}%
+                </p>
+                <p className="text-slate-300 font-mono">
+                  Chi² = {statTests.url_association.chi2_statistic} · p = {statTests.url_association.chi2_p_value}
+                </p>
+                <p className="text-indigo-300 font-mono">
+                  Phi = {statTests.url_association.phi_effect_size} · OR = {statTests.url_association.odds_ratio} (95% CI {JSON.stringify(statTests.url_association.odds_ratio_95_ci)})
+                </p>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  {statTests.url_association.assumptions}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Section 3: Class Distribution & Message Characteristics */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Spam vs Ham Distribution */}
         <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-5">
           <div className="flex items-center justify-between">
             <div>
@@ -246,11 +379,10 @@ export default function DataScienceDashboard() {
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300">
-              {experiments.tfidf_vocabulary_size?.toLocaleString() || '—'} TF-IDF features
+              {experiments.tfidf_vocabulary_size?.toLocaleString() || '—'} features
             </span>
           </div>
 
-          {/* Segmented Distribution Bar */}
           <div className="space-y-3">
             <div className="w-full h-7 rounded-xl overflow-hidden flex border border-slate-700">
               <div
@@ -269,9 +401,7 @@ export default function DataScienceDashboard() {
 
             <div className="grid grid-cols-2 gap-4 pt-2">
               <div className="p-4 rounded-2xl bg-slate-950/70 border border-emerald-500/20">
-                <span className="text-xs text-emerald-400 font-semibold block">
-                  Legitimate (Ham)
-                </span>
+                <span className="text-xs text-emerald-400 font-semibold block">Legitimate (Ham)</span>
                 <span className="text-2xl font-bold text-white font-mono">
                   {audit.ham_count?.toLocaleString()}
                 </span>
@@ -280,9 +410,7 @@ export default function DataScienceDashboard() {
                 </span>
               </div>
               <div className="p-4 rounded-2xl bg-slate-950/70 border border-rose-500/20">
-                <span className="text-xs text-rose-400 font-semibold block">
-                  Unsolicited Spam
-                </span>
+                <span className="text-xs text-rose-400 font-semibold block">Unsolicited Spam</span>
                 <span className="text-2xl font-bold text-white font-mono">
                   {audit.spam_count?.toLocaleString()}
                 </span>
@@ -293,7 +421,6 @@ export default function DataScienceDashboard() {
             </div>
           </div>
 
-          {/* Feature Correlation with Spam */}
           <div className="pt-2 space-y-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Training Numerical Feature Correlation with Spam Label
@@ -303,14 +430,10 @@ export default function DataScienceDashboard() {
                 const absWidth = Math.min(100, Math.abs(val) * 100);
                 return (
                   <div key={feat} className="flex items-center gap-3 text-xs">
-                    <span className="w-36 font-mono text-slate-300 truncate">
-                      {feat}
-                    </span>
+                    <span className="w-36 font-mono text-slate-300 truncate">{feat}</span>
                     <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${
-                          val >= 0 ? 'bg-indigo-400' : 'bg-amber-400'
-                        }`}
+                        className={`h-full rounded-full ${val >= 0 ? 'bg-indigo-400' : 'bg-amber-400'}`}
                         style={{ width: `${Math.max(4, absWidth)}%` }}
                       />
                     </div>
@@ -331,17 +454,14 @@ export default function DataScienceDashboard() {
               Message Length & Lexical Characteristics (Training Split)
             </h2>
             <p className="text-xs text-slate-400">
-              EDA computed strictly on the 80% training split to prevent data leakage.
+              Computed strictly on the 80% training split to prevent data leakage.
             </p>
           </div>
 
           <div className="space-y-4">
-            {/* Character Length Bar Comparison */}
             <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
               <div className="flex justify-between items-center text-xs">
-                <span className="font-semibold text-slate-300">
-                  Character Length (Mean / Median)
-                </span>
+                <span className="font-semibold text-slate-300">Character Length (Mean / Median)</span>
                 <span className="text-slate-500 font-mono">chars</span>
               </div>
               {[
@@ -358,21 +478,16 @@ export default function DataScienceDashboard() {
                   <div className="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${row.color}`}
-                      style={{
-                        width: `${Math.min(100, ((row.stats.mean || 0) / maxMeanLen) * 100)}%`,
-                      }}
+                      style={{ width: `${Math.min(100, ((row.stats.mean || 0) / maxMeanLen) * 100)}%` }}
                     />
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Word Count Bar Comparison */}
             <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
               <div className="flex justify-between items-center text-xs">
-                <span className="font-semibold text-slate-300">
-                  Word Count (Mean / Median)
-                </span>
+                <span className="font-semibold text-slate-300">Word Count (Mean / Median)</span>
                 <span className="text-slate-500 font-mono">words</span>
               </div>
               {[
@@ -389,60 +504,44 @@ export default function DataScienceDashboard() {
                   <div className="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${row.color}`}
-                      style={{
-                        width: `${Math.min(100, ((row.stats.mean || 0) / maxMeanWords) * 100)}%`,
-                      }}
+                      style={{ width: `${Math.min(100, ((row.stats.mean || 0) / maxMeanWords) * 100)}%` }}
                     />
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Digits, Currency & URL Prevalence */}
             <div className="grid grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
                 <span className="text-slate-400 block">Mean Digits</span>
-                <span className="font-mono font-bold text-rose-300 block mt-1">
-                  Spam: {digitSummary.spam?.mean ?? '—'}
-                </span>
-                <span className="font-mono text-emerald-300 block">
-                  Ham: {digitSummary.ham?.mean ?? '—'}
-                </span>
+                <span className="font-mono font-bold text-rose-300 block mt-1">Spam: {digitSummary.spam?.mean ?? '—'}</span>
+                <span className="font-mono text-emerald-300 block">Ham: {digitSummary.ham?.mean ?? '—'}</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
                 <span className="text-slate-400 block">Has Currency</span>
-                <span className="font-mono font-bold text-rose-300 block mt-1">
-                  Spam: {((featurePrev.spam?.has_currency || 0) * 100).toFixed(1)}%
-                </span>
-                <span className="font-mono text-emerald-300 block">
-                  Ham: {((featurePrev.ham?.has_currency || 0) * 100).toFixed(1)}%
-                </span>
+                <span className="font-mono font-bold text-rose-300 block mt-1">Spam: {((featurePrev.spam?.has_currency || 0) * 100).toFixed(1)}%</span>
+                <span className="font-mono text-emerald-300 block">Ham: {((featurePrev.ham?.has_currency || 0) * 100).toFixed(1)}%</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
                 <span className="text-slate-400 block">Has URL</span>
-                <span className="font-mono font-bold text-rose-300 block mt-1">
-                  Spam: {((featurePrev.spam?.has_url || 0) * 100).toFixed(1)}%
-                </span>
-                <span className="font-mono text-emerald-300 block">
-                  Ham: {((featurePrev.ham?.has_url || 0) * 100).toFixed(1)}%
-                </span>
+                <span className="font-mono font-bold text-rose-300 block mt-1">Spam: {((featurePrev.spam?.has_url || 0) * 100).toFixed(1)}%</span>
+                <span className="font-mono text-emerald-300 block">Ham: {((featurePrev.ham?.has_url || 0) * 100).toFixed(1)}%</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Section 3: Model Comparison (5-Fold CV) & Confusion Matrix */}
+      {/* Section 4: Model Comparison & Confusion Matrix */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Model Comparison Table + Chart */}
         <div className="lg:col-span-2 rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-white">
-                Model Comparison (5-Fold Stratified Cross-Validation)
+                Baseline Model Comparison (5-Fold Stratified CV)
               </h2>
               <p className="text-xs text-slate-400">
-                TF-IDF fitted inside each fold; winner selected strictly on CV spam F1-score.
+                Preprocessing fitted strictly inside CV folds; selected by mean CV spam F1.
               </p>
             </div>
 
@@ -463,22 +562,19 @@ export default function DataScienceDashboard() {
             </div>
           </div>
 
-          {/* Interactive Bar Chart */}
           <div className="space-y-3">
             {cvList.map((row) => {
-              const isWinner = row.model === experiments.selected_model;
+              const isWinner = row.model === originalExp.selected_model || row.model === experiments.selected_model;
               const isBaseline = row.model === 'majority_baseline';
               const score = row[selectedCvMetric] || 0;
               return (
                 <div key={row.model} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center space-x-2">
-                      <span className="font-semibold text-white">
-                        {formatModelName(row.model)}
-                      </span>
+                      <span className="font-semibold text-white">{formatModelName(row.model)}</span>
                       {isWinner && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                          SELECTED
+                          TOP BASELINE
                         </span>
                       )}
                       {isBaseline && (
@@ -487,9 +583,7 @@ export default function DataScienceDashboard() {
                         </span>
                       )}
                     </div>
-                    <span className="font-mono font-bold text-slate-200">
-                      {(score * 100).toFixed(2)}%
-                    </span>
+                    <span className="font-mono font-bold text-slate-200">{(score * 100).toFixed(2)}%</span>
                   </div>
                   <div className="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
                     <div
@@ -507,116 +601,228 @@ export default function DataScienceDashboard() {
               );
             })}
           </div>
-
-          {/* Full CV Table */}
-          <div className="overflow-x-auto pt-2">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
-                  <th className="py-2 pr-3">Model</th>
-                  <th className="py-2 px-2">CV F1</th>
-                  <th className="py-2 px-2">Precision</th>
-                  <th className="py-2 px-2">Recall</th>
-                  <th className="py-2 px-2">Accuracy</th>
-                  <th className="py-2 pl-2 text-right">CV Fit Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70 font-mono">
-                {cvList.map((row) => (
-                  <tr
-                    key={row.model}
-                    className={
-                      row.model === experiments.selected_model
-                        ? 'bg-indigo-500/5 text-white'
-                        : 'text-slate-300'
-                    }
-                  >
-                    <td className="py-2.5 pr-3 font-sans font-semibold">
-                      {formatModelName(row.model)}
-                    </td>
-                    <td className="py-2.5 px-2 text-indigo-300 font-bold">
-                      {pct(row.f1)}
-                    </td>
-                    <td className="py-2.5 px-2">{pct(row.precision)}</td>
-                    <td className="py-2.5 px-2">{pct(row.recall)}</td>
-                    <td className="py-2.5 px-2">{pct(row.accuracy)}</td>
-                    <td className="py-2.5 pl-2 text-right text-slate-400">
-                      {row.cv_total_fit_time_sec?.toFixed(2)}s
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </div>
 
-        {/* Confusion Matrix */}
         <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-5 flex flex-col justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white">
-              Held-Out Confusion Matrix
-            </h2>
+            <h2 className="text-lg font-bold text-white">Held-Out Confusion Matrix</h2>
             <p className="text-xs text-slate-400">
-              Untouched 20% test split (n={experiments.test_size}) —{' '}
-              {formatModelName(experiments.selected_model)}
+              Untouched 20% test split (n={experiments.test_size}) — {formatModelName(experiments.selected_model)}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-center">
             <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
-              <span className="text-[10px] uppercase font-semibold text-emerald-300 block">
-                True Negative (Ham→Ham)
-              </span>
-              <span className="text-2xl font-extrabold text-white font-mono">
-                {cm[0]?.[0] ?? 0}
-              </span>
+              <span className="text-[10px] uppercase font-semibold text-emerald-300 block">TN (Ham→Ham)</span>
+              <span className="text-2xl font-extrabold text-white font-mono">{cm[0]?.[0] ?? 0}</span>
             </div>
             <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30">
-              <span className="text-[10px] uppercase font-semibold text-amber-300 block">
-                False Positive (Ham→Spam)
-              </span>
-              <span className="text-2xl font-extrabold text-white font-mono">
-                {cm[0]?.[1] ?? 0}
-              </span>
+              <span className="text-[10px] uppercase font-semibold text-amber-300 block">FP (Ham→Spam)</span>
+              <span className="text-2xl font-extrabold text-white font-mono">{cm[0]?.[1] ?? 0}</span>
             </div>
             <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30">
-              <span className="text-[10px] uppercase font-semibold text-rose-300 block">
-                False Negative (Spam→Ham)
-              </span>
-              <span className="text-2xl font-extrabold text-white font-mono">
-                {cm[1]?.[0] ?? 0}
-              </span>
+              <span className="text-[10px] uppercase font-semibold text-rose-300 block">FN (Spam→Ham)</span>
+              <span className="text-2xl font-extrabold text-white font-mono">{cm[1]?.[0] ?? 0}</span>
             </div>
             <div className="p-4 rounded-2xl bg-blue-500/15 border border-blue-500/30">
-              <span className="text-[10px] uppercase font-semibold text-blue-300 block">
-                True Positive (Spam→Spam)
-              </span>
-              <span className="text-2xl font-extrabold text-white font-mono">
-                {cm[1]?.[1] ?? 0}
-              </span>
+              <span className="text-[10px] uppercase font-semibold text-blue-300 block">TP (Spam→Spam)</span>
+              <span className="text-2xl font-extrabold text-white font-mono">{cm[1]?.[1] ?? 0}</span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-xs pt-1">
             <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
               <span className="text-slate-400 block">False Positive Rate</span>
-              <span className="font-mono font-bold text-amber-300">
-                {pct(testMetrics.false_positive_rate)}
-              </span>
+              <span className="font-mono font-bold text-amber-300">{pct(testMetrics.false_positive_rate)}</span>
             </div>
             <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
               <span className="text-slate-400 block">False Negative Rate</span>
-              <span className="font-mono font-bold text-rose-300">
-                {pct(testMetrics.false_negative_rate)}
-              </span>
+              <span className="font-mono font-bold text-rose-300">{pct(testMetrics.false_negative_rate)}</span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Section 4: Held-Out Test vs Baseline & Runtime Performance */}
+      {/* Section 5: Upgraded Experiments — Tuning, Ablation, Weighting & Thresholds */}
+      {upgraded.tuned_cv_results && (
+        <section className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-6">
+          <div>
+            <div className="flex items-center space-x-2 text-purple-400 text-xs font-semibold uppercase tracking-wider mb-1">
+              <FlaskConical className="w-4 h-4" />
+              <span>3. Upgraded ML Experiments (Training-Only Stratified 5-Fold CV)</span>
+            </div>
+            <h2 className="text-lg font-bold text-white">
+              Hyperparameter Tuning, Feature Ablation, Class Weighting & OOF Threshold Study
+            </h2>
+            <p className="text-xs text-slate-400">
+              {upgraded.evaluation_methodology_note}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+            {/* Feature Ablation */}
+            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+              <h3 className="text-sm font-bold text-white">Feature Set Ablation (5-Fold CV)</h3>
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-400 text-[10px] uppercase">
+                    <th className="py-1.5">Feature Set</th>
+                    <th className="py-1.5">CV F1</th>
+                    <th className="py-1.5">Precision</th>
+                    <th className="py-1.5">Recall</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60 font-mono">
+                  {(upgraded.feature_ablation || []).map((row) => (
+                    <tr key={row.experiment}>
+                      <td className="py-2 pr-2 font-sans text-slate-200">{formatModelName(row.experiment)}</td>
+                      <td className="py-2 text-indigo-300 font-bold">{pct(row.f1)}</td>
+                      <td className="py-2">{pct(row.precision)}</td>
+                      <td className="py-2">{pct(row.recall)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Tuned Candidates & Class Weighting */}
+            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+              <h3 className="text-sm font-bold text-white">Class Weighting & Tuned CV Results</h3>
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-400 text-[10px] uppercase">
+                    <th className="py-1.5">Variant</th>
+                    <th className="py-1.5">CV F1</th>
+                    <th className="py-1.5">Bal Acc</th>
+                    <th className="py-1.5">Recall</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60 font-mono">
+                  {(upgraded.class_weighting_comparison || []).map((row) => (
+                    <tr key={row.variant}>
+                      <td className="py-2 pr-2 font-sans text-slate-200">{formatModelName(row.variant)}</td>
+                      <td className="py-2 text-emerald-300 font-bold">{pct(row.f1)}</td>
+                      <td className="py-2">{pct(row.balanced_accuracy)}</td>
+                      <td className="py-2">{pct(row.recall)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="pt-2 border-t border-slate-800 text-[11px] text-slate-400">
+                Best CV Hyperparameters: NB alpha={upgraded.tuning_params?.naive_bayes_best_alpha} · LR C={upgraded.tuning_params?.logistic_regression_best_C} · LinearSVC C={upgraded.tuning_params?.linear_svm_best_C} · OOF Optimal Threshold={upgraded.optimal_cv_threshold}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Section 6: Evaluation Curves, Error Analysis & Global Feature Importance */}
+      {curves.roc && (
+        <section className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-6">
+          <div>
+            <div className="flex items-center space-x-2 text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-1">
+              <TrendingUp className="w-4 h-4" />
+              <span>4. Extended Evaluation Curves, Calibration, Error Analysis & Explainability</span>
+            </div>
+            <h2 className="text-lg font-bold text-white">
+              ROC, Precision-Recall, Calibration Reliability & Error Profile
+            </h2>
+          </div>
+
+          {/* 3 Curves */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <CurvePlot
+              title={`ROC Curve (AUC = ${experiments.test_roc_auc?.toFixed(4)})`}
+              subtitle="True Positive Rate vs False Positive Rate"
+              xLabel="False Positive Rate"
+              yLabel="True Positive Rate"
+              xVals={curves.roc.fpr}
+              yVals={curves.roc.tpr}
+              color="#6366f1"
+              diagonal
+            />
+            <CurvePlot
+              title={`Precision-Recall (PR-AUC = ${experiments.test_average_precision?.toFixed(4)})`}
+              subtitle="Precision vs Recall across thresholds"
+              xLabel="Recall"
+              yLabel="Precision"
+              xVals={curves.precision_recall?.recall}
+              yVals={curves.precision_recall?.precision}
+              color="#10b981"
+            />
+            <CurvePlot
+              title={`Calibration Curve (Brier = ${experiments.test_brier_score?.toFixed(4)})`}
+              subtitle="Observed spam fraction vs predicted probability"
+              xLabel="Mean Predicted Probability"
+              yLabel="Fraction of Positives"
+              xVals={curves.calibration?.mean_predicted_probability}
+              yVals={curves.calibration?.fraction_of_positives}
+              color="#f43f5e"
+              diagonal
+            />
+          </div>
+
+          {/* Error Analysis & Global Feature Importance */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+              <h3 className="text-sm font-bold text-white">False-Positive & False-Negative Error Analysis</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-1">
+                  <span className="font-bold text-amber-300 block">
+                    False Positives (n={errorAnalysis.false_positives?.count ?? 0})
+                  </span>
+                  <span className="text-slate-300 block font-mono">
+                    Mean len: {errorAnalysis.false_positives?.mean_length ?? 0} chars · Mean digits: {errorAnalysis.false_positives?.mean_digits ?? 0}
+                  </span>
+                  <p className="text-slate-400">{errorAnalysis.false_positives?.pattern_notes}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-1">
+                  <span className="font-bold text-rose-300 block">
+                    False Negatives (n={errorAnalysis.false_negatives?.count ?? 0})
+                  </span>
+                  <span className="text-slate-300 block font-mono">
+                    Mean len: {errorAnalysis.false_negatives?.mean_length ?? 0} chars · Mean digits: {errorAnalysis.false_negatives?.mean_digits ?? 0}
+                  </span>
+                  <p className="text-slate-400">{errorAnalysis.false_negatives?.pattern_notes}</p>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500">{errorAnalysis.privacy_note}</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+              <h3 className="text-sm font-bold text-white">Global Feature Importance (Linear Weights)</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <span className="text-rose-300 font-semibold block mb-1.5">Top Spam Weights (+)</span>
+                  <div className="space-y-1 font-mono text-[11px]">
+                    {(globalFeatImp.top_spam_features || []).slice(0, 8).map((f) => (
+                      <div key={f.feature} className="flex justify-between text-slate-300">
+                        <span className="truncate pr-2">{f.feature}</span>
+                        <span className="text-rose-300">+{f.weight}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-emerald-300 font-semibold block mb-1.5">Top Ham Weights (-)</span>
+                  <div className="space-y-1 font-mono text-[11px]">
+                    {(globalFeatImp.top_ham_features || []).slice(0, 8).map((f) => (
+                      <div key={f.feature} className="flex justify-between text-slate-300">
+                        <span className="truncate pr-2">{f.feature}</span>
+                        <span className="text-emerald-300">{f.weight}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500">{experiments.explainability_limitations}</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Section 7: Held-Out Test vs Baseline & Runtime Performance */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Selected Model vs Baseline */}
         <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-4">
           <div className="flex items-center space-x-2 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
             <Scale className="w-4 h-4" />
@@ -625,24 +831,21 @@ export default function DataScienceDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
             {[
               { label: 'Test Accuracy', val: pct(testMetrics.accuracy), base: pct(baselineMetrics.accuracy) },
+              { label: 'Balanced Accuracy', val: pct(testMetrics.balanced_accuracy), base: pct(baselineMetrics.balanced_accuracy) },
               { label: 'Test Precision', val: pct(testMetrics.precision), base: pct(baselineMetrics.precision) },
               { label: 'Test Recall', val: pct(testMetrics.recall), base: pct(baselineMetrics.recall) },
               { label: 'Test F1-Score', val: pct(testMetrics.f1), base: pct(baselineMetrics.f1) },
-              { label: 'PR-AUC (Avg Prec)', val: pct(experiments.test_average_precision), base: '—' },
-              { label: 'Model Fit Time', val: `${testMetrics.fit_time_seconds ?? '—'}s`, base: `${baselineMetrics.fit_time_seconds ?? '—'}s` },
+              { label: 'ROC-AUC / PR-AUC', val: `${experiments.test_roc_auc?.toFixed(3) ?? '—'} / ${experiments.test_average_precision?.toFixed(3) ?? '—'}`, base: '0.500 / —' },
             ].map((item, i) => (
               <div key={i} className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
                 <span className="text-slate-400 block">{item.label}</span>
                 <span className="text-lg font-extrabold text-white font-mono block">{item.val}</span>
-                <span className="text-[11px] text-slate-500 font-mono block">
-                  Baseline: {item.base}
-                </span>
+                <span className="text-[11px] text-slate-500 font-mono block">Baseline: {item.base}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Latency & Runtime Hardware */}
         <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-4">
           <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider">
             <Clock className="w-4 h-4" />
@@ -651,27 +854,19 @@ export default function DataScienceDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
               <span className="text-slate-400 block">Mean Latency</span>
-              <span className="text-lg font-extrabold text-cyan-300 font-mono">
-                {latency.mean_ms ?? '—'} ms
-              </span>
+              <span className="text-lg font-extrabold text-cyan-300 font-mono">{latency.mean_ms ?? '—'} ms</span>
             </div>
             <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
               <span className="text-slate-400 block">Median (p50)</span>
-              <span className="text-lg font-extrabold text-white font-mono">
-                {latency.median_ms ?? '—'} ms
-              </span>
+              <span className="text-lg font-extrabold text-white font-mono">{latency.median_ms ?? '—'} ms</span>
             </div>
             <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
               <span className="text-slate-400 block">p95 Latency</span>
-              <span className="text-lg font-extrabold text-white font-mono">
-                {latency.p95_ms ?? '—'} ms
-              </span>
+              <span className="text-lg font-extrabold text-white font-mono">{latency.p95_ms ?? '—'} ms</span>
             </div>
             <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
               <span className="text-slate-400 block">Throughput</span>
-              <span className="text-lg font-extrabold text-emerald-300 font-mono">
-                {latency.throughput_msgs_per_sec ?? '—'}/s
-              </span>
+              <span className="text-lg font-extrabold text-emerald-300 font-mono">{latency.throughput_msgs_per_sec ?? '—'}/s</span>
             </div>
           </div>
           <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400 space-y-1">
@@ -686,14 +881,12 @@ export default function DataScienceDashboard() {
         </div>
       </section>
 
-      {/* Section 5: Most Frequent Words in Ham vs Spam */}
+      {/* Section 8: Most Frequent Words */}
       <section className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-5">
         <div>
-          <h2 className="text-lg font-bold text-white">
-            Most Frequent Non-Stopword Terms (Training Split)
-          </h2>
+          <h2 className="text-lg font-bold text-white">Most Frequent Non-Stopword Terms (Training Split)</h2>
           <p className="text-xs text-slate-400">
-            Aggregate token counts showing vocabulary divergence between casual SMS (ham) and promotional/spam messages.
+            Aggregate token counts showing vocabulary divergence between casual SMS (ham) and spam messages.
           </p>
         </div>
 
@@ -707,18 +900,11 @@ export default function DataScienceDashboard() {
               <div className="space-y-1.5">
                 {col.rows.slice(0, 12).map((item) => (
                   <div key={item.word} className="flex items-center gap-3 text-xs">
-                    <span className="w-24 font-mono text-slate-300 truncate">
-                      {item.word}
-                    </span>
+                    <span className="w-24 font-mono text-slate-300 truncate">{item.word}</span>
                     <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${col.bar}`}
-                        style={{ width: `${Math.max(4, (item.count / col.max) * 100)}%` }}
-                      />
+                      <div className={`h-full rounded-full ${col.bar}`} style={{ width: `${Math.max(4, (item.count / col.max) * 100)}%` }} />
                     </div>
-                    <span className="w-10 text-right font-mono text-slate-400">
-                      {item.count}
-                    </span>
+                    <span className="w-10 text-right font-mono text-slate-400">{item.count}</span>
                   </div>
                 ))}
               </div>
@@ -727,7 +913,7 @@ export default function DataScienceDashboard() {
         </div>
       </section>
 
-      {/* Section 6: Key Analytical Findings & Limitations */}
+      {/* Section 9: Key Analytical Findings & Limitations */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 rounded-3xl bg-slate-900/80 border border-slate-800 p-6 space-y-4">
           <div className="flex items-center space-x-2 text-amber-400 text-xs font-semibold uppercase tracking-wider">
@@ -736,17 +922,12 @@ export default function DataScienceDashboard() {
           </div>
           <div className="space-y-3">
             {findings.map((f, idx) => (
-              <div
-                key={idx}
-                className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1"
-              >
+              <div key={idx} className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
                 <div className="flex items-center space-x-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                   <h3 className="text-sm font-bold text-white">{f.title}</h3>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed pl-6">
-                  {f.detail}
-                </p>
+                <p className="text-xs text-slate-300 leading-relaxed pl-6">{f.detail}</p>
               </div>
             ))}
           </div>

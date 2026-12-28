@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, HTTPException, UploadFile, File, Header
+from typing import Optional
 from starlette.concurrency import run_in_threadpool
 from models.schemas import (
     AnalyzeRequest,
@@ -21,7 +22,10 @@ ALLOWED_INPUT_TYPES = {"message", "screenshot", "url"}
 
 
 @router.post("/analyze", response_model=AnalyzeResponse)
-async def analyze_content(req: AnalyzeRequest):
+async def analyze_content(
+    req: AnalyzeRequest,
+    x_session_id: Optional[str] = Header(None, alias="X-Session-ID"),
+):
     input_type = (req.input_type or "message").strip().lower()
     if input_type not in ALLOWED_INPUT_TYPES:
         raise HTTPException(
@@ -72,8 +76,8 @@ async def analyze_content(req: AnalyzeRequest):
         created_at=now_iso
     )
 
-    # Automatically store into history store
-    add_history_entry(response)
+    # Automatically store into session-scoped history store
+    add_history_entry(response, session_id=x_session_id)
 
     return response
 

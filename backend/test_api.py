@@ -7,6 +7,7 @@ if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8")
 
 BASE_URL = "http://127.0.0.1:8000/api"
+SESSION_HEADERS = {"X-Session-ID": "live-smoke-test-session"}
 
 def test_health():
     req = urllib.request.Request(f"{BASE_URL}/health")
@@ -25,7 +26,7 @@ def test_analyze_fake_job():
     req = urllib.request.Request(
         f"{BASE_URL}/analyze",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"}
+        headers={"Content-Type": "application/json", **SESSION_HEADERS}
     )
     with urllib.request.urlopen(req) as resp:
         assert resp.getcode() == 200
@@ -51,7 +52,7 @@ def test_analyze_safe_message():
     req = urllib.request.Request(
         f"{BASE_URL}/analyze",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"}
+        headers={"Content-Type": "application/json", **SESSION_HEADERS}
     )
     with urllib.request.urlopen(req) as resp:
         assert resp.getcode() == 200
@@ -78,7 +79,7 @@ def test_analyze_url():
         assert data["risk"] == "HIGH"
 
 def test_history(item_id):
-    req = urllib.request.Request(f"{BASE_URL}/history")
+    req = urllib.request.Request(f"{BASE_URL}/history", headers=SESSION_HEADERS)
     with urllib.request.urlopen(req) as resp:
         assert resp.getcode() == 200
         data = json.loads(resp.read().decode())

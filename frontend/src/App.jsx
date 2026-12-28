@@ -22,16 +22,20 @@ export default function App() {
   const [urlContent, setUrlContent] = useState('');
   const [currentResult, setCurrentResult] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [backendHealth, setBackendHealth] = useState({ online: true });
+  const [backendHealth, setBackendHealth] = useState({ online: false, waking: true });
   const [toastMessage, setToastMessage] = useState(null);
 
   const analyzerRef = useRef(null);
 
-  // Check health on mount
+  // Check health on mount (handles Render free-tier cold starts gracefully)
   useEffect(() => {
-    checkBackendHealth().then(status => {
-      setBackendHealth(status);
+    let active = true;
+    checkBackendHealth({ retries: 1 }).then((status) => {
+      if (active) setBackendHealth(status);
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const showToast = (msg) => {

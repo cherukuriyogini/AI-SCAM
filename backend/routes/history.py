@@ -1,9 +1,9 @@
-import os
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from models.schemas import (
     AnalyzeResponse,
     HistoryItem,
@@ -19,13 +19,27 @@ router = APIRouter(prefix="/api/history", tags=["History"])
 DB_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = DB_DIR / "scam_history.db"
 
-# In-memory fallback if disk SQLite is restricted
-_memory_fallback: List[HistoryItem] = []
+# In-memory fallback keyed by session_id if disk SQLite is restricted
+_memory_fallback: List[tuple] = []
+
+SESSION_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+
+
+def normalize_session_id(raw_session_id: Optional[str]) -> Optional[str]:
+    """Validate and normalize caller session ID for strict history isolation."""
+    if not raw_session_id:
+        return None
+    cleaned = raw_session_id.strip()
+    if not SESSION_ID_PATTERN.match(cleaned):
+        return None
+    return cleaned
+
 
 def get_db_connection():
     conn = sqlite3.connect(str(DB_PATH))
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def init_db():
     try:
@@ -33,6 +47,7 @@ def init_db():
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS analyses (
                     id TEXT PRIMARY KEY,
+                    session_id TEXT DEFAULT 'legacy-unscoped',
                     input_type TEXT,
                     input_text TEXT,
                     risk_score INTEGER,
@@ -50,25 +65,55 @@ def init_db():
                     created_at TEXT
                 )
             """)
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(analyses)").fetchall()}
+            if "session_id" not in cols:
+                conn.execute("ALTER TABLE analyses ADD COLUMN session_id TEXT DEFAULT 'legacy-unscoped'")
             conn.commit()
     except Exception as e:
         print(f"Warning: SQLite init failed, using in-memory store: {e}")
 
+
 # Run schema init
 init_db()
 
-def add_history_entry(item: AnalyzeResponse) -> HistoryItem:
+
+def add_history_entry(item: AnalyzeResponse, session_id: Optional[str] = None) -> Optional[HistoryItem]:
+    """Persist scan history scoped to the caller's session_id; skip if unscoped."""
+    scoped_session = normalize_session_id(session_id)
+    if not scoped_session:
+        return None
+
+    hist_item = HistoryItem(
+        id=item.id,
+        input_type=item.input_type,
+        input_text=item.input_text,
+        risk_score=item.risk_score,
+        risk_level=item.risk_level,
+        category=item.category,
+        confidence=item.confidence,
+        summary=item.summary,
+        indicators=item.indicators,
+        risk_breakdown=item.risk_breakdown,
+        recommended_actions=item.recommended_actions,
+        safety_tips=item.safety_tips,
+        extracted_entities=item.extracted_entities,
+        url_security=item.url_security,
+        analysis_engine=item.analysis_engine,
+        created_at=item.created_at
+    )
+
     try:
         with get_db_connection() as conn:
             conn.execute("""
                 INSERT OR REPLACE INTO analyses (
-                    id, input_type, input_text, risk_score, risk_level, category, confidence,
+                    id, session_id, input_type, input_text, risk_score, risk_level, category, confidence,
                     summary, indicators_json, risk_breakdown_json, recommended_actions_json,
                     safety_tips_json, extracted_entities_json, url_security_json,
                     analysis_engine, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 item.id,
+                scoped_session,
                 item.input_type,
                 item.input_text,
                 item.risk_score,
@@ -88,56 +133,21 @@ def add_history_entry(item: AnalyzeResponse) -> HistoryItem:
             conn.commit()
     except Exception as e:
         print(f"SQLite insert fallback: {e}")
-        # In-memory fallback
-        hist_item = HistoryItem(
-            id=item.id,
-            input_type=item.input_type,
-            input_text=item.input_text,
-            risk_score=item.risk_score,
-            risk_level=item.risk_level,
-            category=item.category,
-            confidence=item.confidence,
-            summary=item.summary,
-            indicators=item.indicators,
-            risk_breakdown=item.risk_breakdown,
-            recommended_actions=item.recommended_actions,
-            safety_tips=item.safety_tips,
-            extracted_entities=item.extracted_entities,
-            url_security=item.url_security,
-            analysis_engine=item.analysis_engine,
-            created_at=item.created_at
-        )
-        _memory_fallback.insert(0, hist_item)
+        _memory_fallback.insert(0, (scoped_session, hist_item))
 
-    return HistoryItem(
-        id=item.id,
-        input_type=item.input_type,
-        input_text=item.input_text,
-        risk_score=item.risk_score,
-        risk_level=item.risk_level,
-        category=item.category,
-        confidence=item.confidence,
-        summary=item.summary,
-        indicators=item.indicators,
-        risk_breakdown=item.risk_breakdown,
-        recommended_actions=item.recommended_actions,
-        safety_tips=item.safety_tips,
-        extracted_entities=item.extracted_entities,
-        url_security=item.url_security,
-        analysis_engine=item.analysis_engine,
-        created_at=item.created_at
-    )
+    return hist_item
+
 
 def row_to_history_item(row) -> HistoryItem:
     indicators_raw = json.loads(row["indicators_json"] or "[]")
     indicators = [IndicatorItem(**i) for i in indicators_raw]
-    
+
     breakdown_raw = json.loads(row["risk_breakdown_json"] or "{}")
     risk_breakdown = RiskBreakdown(**breakdown_raw)
-    
+
     entities_raw = json.loads(row["extracted_entities_json"] or "{}")
     entities = ExtractedEntities(**entities_raw)
-    
+
     url_sec_raw = json.loads(row["url_security_json"] or "null")
     url_sec = UrlSecurityAnalysis(**url_sec_raw) if url_sec_raw else None
 
@@ -160,19 +170,28 @@ def row_to_history_item(row) -> HistoryItem:
         created_at=row["created_at"] or ""
     )
 
+
 @router.get("", response_model=List[HistoryItem])
 async def get_history(
     search: Optional[str] = Query(None, description="Search keyword in text or summary"),
     risk_level: Optional[str] = Query(None, description="Filter by HIGH, MEDIUM, LOW, SAFE"),
-    category: Optional[str] = Query(None, description="Filter by scam category")
+    category: Optional[str] = Query(None, description="Filter by scam category"),
+    x_session_id: Optional[str] = Header(None, alias="X-Session-ID"),
 ):
+    scoped_session = normalize_session_id(x_session_id)
+    if not scoped_session:
+        # Never expose shared or other users' private scan history to unscoped callers
+        return []
+
     try:
         with get_db_connection() as conn:
-            query = "SELECT * FROM analyses ORDER BY created_at DESC LIMIT 100"
-            rows = conn.execute(query).fetchall()
+            rows = conn.execute(
+                "SELECT * FROM analyses WHERE session_id = ? ORDER BY created_at DESC LIMIT 100",
+                (scoped_session,),
+            ).fetchall()
             items = [row_to_history_item(r) for r in rows]
     except Exception:
-        items = _memory_fallback
+        items = [item for sess, item in _memory_fallback if sess == scoped_session]
 
     # Apply in-memory filtering
     if risk_level:
@@ -187,30 +206,54 @@ async def get_history(
         ]
     return items
 
+
 @router.delete("/{item_id}")
-async def delete_history_item(item_id: str):
+async def delete_history_item(
+    item_id: str,
+    x_session_id: Optional[str] = Header(None, alias="X-Session-ID"),
+):
+    scoped_session = normalize_session_id(x_session_id)
+    if not scoped_session:
+        raise HTTPException(status_code=403, detail="Valid X-Session-ID header required to delete history entries.")
+
     try:
         with get_db_connection() as conn:
-            cur = conn.execute("DELETE FROM analyses WHERE id = ?", (item_id,))
+            cur = conn.execute(
+                "DELETE FROM analyses WHERE id = ? AND session_id = ?",
+                (item_id, scoped_session),
+            )
             conn.commit()
             if cur.rowcount == 0:
-                raise HTTPException(status_code=404, detail="History entry not found.")
+                raise HTTPException(status_code=404, detail="History entry not found for this session.")
     except HTTPException:
         raise
     except Exception:
         global _memory_fallback
-        _memory_fallback = [h for h in _memory_fallback if h.id != item_id]
-        
+        before = len(_memory_fallback)
+        _memory_fallback = [
+            pair for pair in _memory_fallback
+            if not (pair[0] == scoped_session and pair[1].id == item_id)
+        ]
+        if len(_memory_fallback) == before:
+            raise HTTPException(status_code=404, detail="History entry not found for this session.")
+
     return {"success": True, "message": f"Deleted analysis {item_id}"}
 
+
 @router.delete("")
-async def clear_all_history():
+async def clear_all_history(
+    x_session_id: Optional[str] = Header(None, alias="X-Session-ID"),
+):
+    scoped_session = normalize_session_id(x_session_id)
+    if not scoped_session:
+        raise HTTPException(status_code=403, detail="Valid X-Session-ID header required to clear history.")
+
     try:
         with get_db_connection() as conn:
-            conn.execute("DELETE FROM analyses")
+            conn.execute("DELETE FROM analyses WHERE session_id = ?", (scoped_session,))
             conn.commit()
     except Exception:
         global _memory_fallback
-        _memory_fallback = []
-        
-    return {"success": True, "message": "All history cleared."}
+        _memory_fallback = [pair for pair in _memory_fallback if pair[0] != scoped_session]
+
+    return {"success": True, "message": "Session history cleared."}

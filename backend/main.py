@@ -1,5 +1,6 @@
 import os
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, HTTPException
@@ -18,22 +19,48 @@ load_dotenv(dotenv_path=BASE_DIR.parent / ".env.local")
 from routes.analyze import router as analyze_router
 from routes.history import router as history_router
 from routes.ml import router as ml_router
-from ml.inference import MODEL_PATH
+from ml.inference import MODEL_PATH, load_model
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Pre-warm trained SMS ML model on startup if compatible artifact exists
+    if MODEL_PATH.is_file():
+        try:
+            load_model()
+        except Exception:
+            pass
+    yield
+
 
 app = FastAPI(
     title="ScamInvestigation AI API",
     description="Hybrid Cybersecurity, Data Science, Machine Learning & Generative AI API for digital scam investigation and SMS spam classification.",
-    version="2.0.0"
+    version="2.1.0",
+    lifespan=lifespan,
 )
 
-# Enable CORS for React Vite frontend
+# Explicit CORS origins for Vercel production/previews and local dev
+_default_origins = [
+    "https://ai-scam-nu.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+_extra_origins = [
+    o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_default_origins + _extra_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 # Global error handler so no raw unhandled traces leak
 @app.exception_handler(Exception)
@@ -47,6 +74,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         }
     )
 
+
 # Include Routers
 app.include_router(analyze_router)
 app.include_router(history_router)
@@ -58,10 +86,15 @@ async def root():
     return {
         "service": "ScamInvestigation AI API",
         "status": "online",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "documentation": "/docs",
         "health": "/api/health",
-        "ml_endpoints": ["/api/ml/metadata", "/api/ml/dataset-stats", "/api/ml/experiments"],
+        "ml_endpoints": [
+            "/api/ml/metadata",
+            "/api/ml/dataset-stats",
+            "/api/ml/experiments",
+            "/api/ml/batch-predict",
+        ],
         "message": "Backend engine is operational."
     }
 
@@ -74,7 +107,7 @@ async def health_check():
     return {
         "status": "online",
         "service": "ScamInvestigation AI Engine",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "active_capabilities": {
             "sms_ml_artifact_present": MODEL_PATH.is_file(),
             "heuristic_nlp": True,
