@@ -1,0 +1,375 @@
+{
+  "source": "https://doi.org/10.24432/C5CC84",
+  "random_seed": 42,
+  "audit": {
+    "raw_records": 5574,
+    "missing_values_detected": 0,
+    "empty_removed": 0,
+    "conflicting_records_removed": 0,
+    "duplicates_removed": 415,
+    "clean_records": 5159,
+    "ham_count": 4517,
+    "spam_count": 642,
+    "ham_percentage": 87.56,
+    "spam_percentage": 12.44,
+    "imbalance_ratio": 7.04,
+    "engineered_features": [
+      "length",
+      "word_count",
+      "avg_word_length",
+      "digit_count",
+      "uppercase_count",
+      "uppercase_ratio",
+      "exclamation_count",
+      "has_currency",
+      "has_url"
+    ],
+    "sha256": "7d039a24a6083ed9ef0f806ebad56bbb976e3aeb8de05669173bfdc4996c239d"
+  },
+  "training_size": 4127,
+  "test_size": 1032,
+  "train_spam_count": 514,
+  "train_ham_count": 3613,
+  "test_spam_count": 128,
+  "test_ham_count": 904,
+  "tfidf_vocabulary_size": 10075,
+  "selected_model": "linear_svm",
+  "selection": "Highest mean spam F1-score on 5-fold stratified training CV; no holdout tuning",
+  "cv": [
+    {
+      "model": "majority_baseline",
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "accuracy": 0.875454,
+      "f1_std": 0.0,
+      "cv_fold_f1s": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cv_total_fit_time_sec": 0.7735,
+      "mean_fold_fit_time_sec": 0.1246
+    },
+    {
+      "model": "naive_bayes",
+      "f1": 0.88307,
+      "precision": 1.0,
+      "recall": 0.791719,
+      "accuracy": 0.974071,
+      "f1_std": 0.027651,
+      "cv_fold_f1s": [
+        0.898396,
+        0.921466,
+        0.847458,
+        0.892473,
+        0.855556
+      ],
+      "cv_total_fit_time_sec": 0.8175,
+      "mean_fold_fit_time_sec": 0.1306
+    },
+    {
+      "model": "logistic_regression",
+      "f1": 0.932989,
+      "precision": 0.932243,
+      "recall": 0.933828,
+      "accuracy": 0.983279,
+      "f1_std": 0.012558,
+      "cv_fold_f1s": [
+        0.956098,
+        0.932039,
+        0.926108,
+        0.91866,
+        0.932039
+      ],
+      "cv_total_fit_time_sec": 0.9181,
+      "mean_fold_fit_time_sec": 0.1549
+    },
+    {
+      "model": "linear_svm",
+      "f1": 0.939344,
+      "precision": 0.959456,
+      "recall": 0.920179,
+      "accuracy": 0.985217,
+      "f1_std": 0.016437,
+      "cv_fold_f1s": [
+        0.970297,
+        0.941176,
+        0.923858,
+        0.930693,
+        0.930693
+      ],
+      "cv_total_fit_time_sec": 1.1495,
+      "mean_fold_fit_time_sec": 0.1955
+    }
+  ],
+  "test": {
+    "accuracy": 0.9854651162790697,
+    "precision": 0.952,
+    "recall": 0.9296875,
+    "f1": 0.9407114624505929,
+    "confusion_matrix": [
+      [
+        898,
+        6
+      ],
+      [
+        9,
+        119
+      ]
+    ],
+    "tn": 898,
+    "fp": 6,
+    "fn": 9,
+    "tp": 119,
+    "false_positive_rate": 0.006637,
+    "false_negative_rate": 0.070312,
+    "fit_time_seconds": 0.2576
+  },
+  "test_average_precision": 0.982354,
+  "baseline_test": {
+    "accuracy": 0.875968992248062,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "confusion_matrix": [
+      [
+        904,
+        0
+      ],
+      [
+        128,
+        0
+      ]
+    ],
+    "tn": 904,
+    "fp": 0,
+    "fn": 128,
+    "tp": 0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 1.0,
+    "fit_time_seconds": 0.1903
+  },
+  "inference_latency": {
+    "sample_count": 500,
+    "mean_ms": 2.7242,
+    "median_ms": 2.239,
+    "p95_ms": 4.4557,
+    "batch_total_ms": 1362.45,
+    "throughput_msgs_per_sec": 367.0,
+    "methodology": "Single-message predict_proba() timed sequentially with time.perf_counter() after 5-message warmup."
+  },
+  "training_length_summary": {
+    "ham": {
+      "count": 3613,
+      "mean": 70.96,
+      "median": 53.0,
+      "std": 56.19
+    },
+    "spam": {
+      "count": 514,
+      "mean": 137.18,
+      "median": 148.5,
+      "std": 30.47
+    }
+  },
+  "training_word_count_summary": {
+    "ham": {
+      "count": 3613,
+      "mean": 14.25,
+      "median": 11.0,
+      "std": 11.14
+    },
+    "spam": {
+      "count": 514,
+      "mean": 23.62,
+      "median": 25.0,
+      "std": 5.94
+    }
+  },
+  "training_digit_summary": {
+    "ham": {
+      "mean": 0.31,
+      "median": 0.0
+    },
+    "spam": {
+      "mean": 15.38,
+      "median": 16.0
+    }
+  },
+  "training_feature_prevalence": {
+    "ham": {
+      "has_currency": 0.0058,
+      "has_url": 0.0025,
+      "uppercase_ratio": 0.057,
+      "exclamation_count": 0.1827
+    },
+    "spam": {
+      "has_currency": 0.3521,
+      "has_url": 0.1907,
+      "uppercase_ratio": 0.1091,
+      "exclamation_count": 0.6907
+    }
+  },
+  "target_correlations": {
+    "digit_count": 0.832,
+    "has_currency": 0.53,
+    "has_url": 0.391,
+    "length": 0.377,
+    "word_count": 0.279,
+    "exclamation_count": 0.241,
+    "uppercase_ratio": 0.154
+  },
+  "top_words": {
+    "ham": [
+      {
+        "word": "just",
+        "count": 230
+      },
+      {
+        "word": "gt",
+        "count": 219
+      },
+      {
+        "word": "lt",
+        "count": 217
+      },
+      {
+        "word": "ok",
+        "count": 211
+      },
+      {
+        "word": "ll",
+        "count": 187
+      },
+      {
+        "word": "know",
+        "count": 183
+      },
+      {
+        "word": "like",
+        "count": 178
+      },
+      {
+        "word": "good",
+        "count": 171
+      },
+      {
+        "word": "got",
+        "count": 171
+      },
+      {
+        "word": "come",
+        "count": 164
+      },
+      {
+        "word": "ur",
+        "count": 159
+      },
+      {
+        "word": "day",
+        "count": 147
+      },
+      {
+        "word": "love",
+        "count": 142
+      },
+      {
+        "word": "time",
+        "count": 141
+      },
+      {
+        "word": "going",
+        "count": 135
+      }
+    ],
+    "spam": [
+      {
+        "word": "free",
+        "count": 156
+      },
+      {
+        "word": "txt",
+        "count": 98
+      },
+      {
+        "word": "ur",
+        "count": 94
+      },
+      {
+        "word": "stop",
+        "count": 87
+      },
+      {
+        "word": "text",
+        "count": 86
+      },
+      {
+        "word": "mobile",
+        "count": 84
+      },
+      {
+        "word": "reply",
+        "count": 76
+      },
+      {
+        "word": "claim",
+        "count": 74
+      },
+      {
+        "word": "www",
+        "count": 68
+      },
+      {
+        "word": "prize",
+        "count": 62
+      },
+      {
+        "word": "just",
+        "count": 51
+      },
+      {
+        "word": "uk",
+        "count": 51
+      },
+      {
+        "word": "cash",
+        "count": 50
+      },
+      {
+        "word": "new",
+        "count": 49
+      },
+      {
+        "word": "won",
+        "count": 49
+      }
+    ]
+  },
+  "analytical_findings": [
+    {
+      "title": "Spam messages are substantially longer and denser than legitimate SMS",
+      "detail": "On the training split (n=4127), spam messages have a median length of 148.5 characters (23.6 mean words) versus 53 characters (14.2 mean words) for legitimate ham messages\u2014a +95.5 character median difference."
+    },
+    {
+      "title": "Numeric digits, currency symbols, and URLs strongly correlate with spam",
+      "detail": "Training spam messages average 15.38 digits per message vs 0.31 for ham (r=0.832 with spam). Currency indicators appear in 35.2% of spam vs 0.6% of ham, and URLs appear in 19.1% of spam vs 0.2% of ham."
+    },
+    {
+      "title": "Class imbalance makes accuracy misleading without F1-score and recall",
+      "detail": "After removing 415 duplicates and 0 conflicting records, spam accounts for only 12.44% of the cleaned dataset (642 of 5159). The majority-class baseline reaches 87.60% test accuracy while detecting 0% of spam (F1=0.000), whereas linear_svm achieves F1=0.9407 (Precision=0.9520, Recall=0.9297)."
+    }
+  ],
+  "runtime_environment": {
+    "python_version": "3.13.7",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+    "cpu_count": 12,
+    "sklearn_version": "1.10.0",
+    "pandas_version": "2.3.3",
+    "numpy_version": "2.5.5"
+  },
+  "sklearn_version": "1.10.0"
+}

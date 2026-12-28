@@ -319,6 +319,23 @@ export default function ResultDashboard({ result, onReset }) {
         );
       })()}
 
+      {!result.sms_prediction && result.input_type !== 'url' && (
+        <section
+          className="rounded-3xl border border-slate-800 bg-slate-900/75 p-5 flex items-start space-x-3 text-xs text-slate-300"
+          aria-label="SMS machine learning status"
+        >
+          <Cpu className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold text-white">
+              Supervised SMS ML Classifier (Calibrated Linear SVM) — Backend Inference Required
+            </p>
+            <p className="text-slate-400 leading-relaxed">
+              Live scikit-learn SMS spam probability predictions run on the FastAPI backend. In static/offline fallback mode, heuristic scam detection remains active. Open the <strong>Data Science</strong> tab in the top navigation to inspect the full UCI SMS Spam Collection EDA, model comparison, and evaluation metrics.
+            </p>
+          </div>
+        </section>
+      )}
+
       {/* 11. "WHY WE FLAGGED THIS" (THE MOST IMPORTANT SECTION) */}
       <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 space-y-6">
         <div>

@@ -7,7 +7,8 @@ const API_BASE_URL = import.meta.env.VITE_API_URL
 export async function checkBackendHealth() {
   try {
     const res = await fetch(`${API_BASE_URL}/health`, { signal: AbortSignal.timeout(3000) });
-    if (!res.ok) return { online: false };
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json')) return { online: false };
     const data = await res.json();
     return { online: true, ...data };
   } catch (err) {
@@ -15,13 +16,94 @@ export async function checkBackendHealth() {
   }
 }
 
-async function fetchJsonStrict(path) {
-  const res = await fetch(`${API_BASE_URL}${path}`, { signal: AbortSignal.timeout(8000) });
+async function fetchSavedReportFallback() {
+  const res = await fetch('/ml-report.json', { signal: AbortSignal.timeout(5000) });
   if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || errData.message || `Request failed (${res.status})`);
+    throw new Error('Saved experiment report unavailable.');
   }
   return await res.json();
+}
+
+async function fetchJsonStrict(path) {
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, { signal: AbortSignal.timeout(6000) });
+    const ct = res.headers.get('content-type') || '';
+    if (res.ok && ct.includes('application/json')) {
+      return await res.json();
+    }
+  } catch {
+    // Fallback to saved experimental report below when backend is offline
+  }
+
+  const report = await fetchSavedReportFallback();
+  if (path === '/ml/metadata') {
+    return {
+      model_available: false,
+      selected_model: report.selected_model,
+      selection_criterion: report.selection,
+      inference_latency: report.inference_latency,
+      runtime_environment: report.runtime_environment,
+      clean_records: report.audit?.clean_records,
+      training_size: report.training_size,
+      test_size: report.test_size,
+      tfidf_vocabulary_size: report.tfidf_vocabulary_size,
+      source_mode: 'saved_report',
+    };
+  }
+  if (path === '/ml/dataset-stats') {
+    return {
+      source: report.source,
+      dataset_name: 'UCI SMS Spam Collection (Almeida & Hidalgo, 2011)',
+      random_seed: report.random_seed,
+      audit: report.audit,
+      split: {
+        strategy: '80:20 Stratified Train-Test Split',
+        training_size: report.training_size,
+        test_size: report.test_size,
+        train_ham_count: report.train_ham_count,
+        train_spam_count: report.train_spam_count,
+        test_ham_count: report.test_ham_count,
+        test_spam_count: report.test_spam_count,
+      },
+      training_length_summary: report.training_length_summary,
+      training_word_count_summary: report.training_word_count_summary,
+      training_digit_summary: report.training_digit_summary,
+      training_feature_prevalence: report.training_feature_prevalence,
+      target_correlations: report.target_correlations,
+      top_words: report.top_words,
+      analytical_findings: report.analytical_findings || [],
+      source_mode: 'saved_report',
+    };
+  }
+  if (path === '/ml/experiments') {
+    return {
+      model_available: false,
+      source: report.source,
+      random_seed: report.random_seed,
+      selected_model: report.selected_model,
+      selection: report.selection,
+      tfidf_vocabulary_size: report.tfidf_vocabulary_size,
+      training_size: report.training_size,
+      test_size: report.test_size,
+      test_spam_count: report.test_spam_count,
+      test_ham_count: report.test_ham_count,
+      cv: report.cv || [],
+      test: report.test,
+      test_average_precision: report.test_average_precision,
+      baseline_test: report.baseline_test,
+      inference_latency: report.inference_latency,
+      runtime_environment: report.runtime_environment,
+      analytical_findings: report.analytical_findings || [],
+      limitations: [
+        'Historical English SMS dataset (2011) may not reflect modern WhatsApp, UPI, or multilingual scam phrasing.',
+        'Near-duplicate messages with minor token edits may still share lexical patterns across splits.',
+        'Predicted probabilities are model-calibrated estimates for SMS spam, not proof of financial fraud or safety.',
+        'Designed strictly as a supplementary signal alongside AI-SCAM heuristic, URL sandbox, and LLM engines.',
+      ],
+      source_mode: 'saved_report',
+    };
+  }
+  throw new Error('Unable to load ML data.');
 }
 
 export function fetchMlMetadataApi() {
